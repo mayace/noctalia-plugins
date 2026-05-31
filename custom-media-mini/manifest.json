@@ -1,0 +1,36 @@
+{
+  "id": "custom-media-mini",
+  "name": "Custom Media Mini",
+  "version": "0.1.0",
+  "author": "cesar",
+  "description": "Local editable copy of Noctalia's MediaMini bar widget.",
+  "entryPoints": {
+    "barWidget": "CustomMediaMini.qml",
+    "settings": "Settings.qml"
+  },
+  "metadata": {
+    "defaultSettings": {
+      "showAlways": false,
+      "widgetWidth": 145,
+      "useFixedWidth": false,
+      "showMusicEffect": true,
+      "showAlbumArt": true,
+      "showProgressRing": true,
+      "progressStyle": "ring"
+    },
+    "hideMode": "hidden",
+    "scrollingMode": "hover",
+    "maxWidth": 145,
+    "useFixedWidth": false,
+    "hideWhenIdle": false,
+    "showAlbumArt": true,
+    "showArtistFirst": true,
+    "showVisualizer": true,
+    "showProgressRing": true,
+    "progressStyle": "ring",
+    "visualizerType": "linear",
+    "textColor": "none",
+    "compactMode": false,
+    "panelShowAlbumArt": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "plugins": [
+    {
+      "id": "custom-media-mini",
+      "name": "Custom Media Mini",
+      "version": "0.1.0",
+      "author": "cesar",
+      "description": "Custom MediaMini bar widget with extra controls and settings.",
+      "tags": ["bar", "media", "widget"],
+      "lastUpdated": "2026-05-30"
+    }
+  ]
+}
