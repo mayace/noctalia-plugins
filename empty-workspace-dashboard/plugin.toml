@@ -1,0 +1,19 @@
+id = "cesar/empty-workspace-dashboard"
+name = "Empty Workspace Dashboard"
+author = "cesar"
+version = "0.1.0"
+plugin_api = 54
+description = "Launch an app on the focused empty Umbriel workspace."
+
+[[service]]
+id = "watcher"
+entry = "service.luau"
+
+[[layer]]
+id = "dashboard"
+entry = "dashboard.luau"
+layer = "bottom"
+anchors = ["top", "bottom", "left", "right"]
+exclusive_zone = 0
+keyboard = "on_demand"
+output = "focused"
