@@ -25,9 +25,9 @@ local function save()
     end
 end
 
-noctalia.state.watch("setLayout", function(layout)
-    if layout ~= "compact" and layout ~= "dashboard" then return end
-    profile.layout = layout
+noctalia.state.watch("setMaximized", function(maximized)
+    if type(maximized) ~= "boolean" then return end
+    profile.maximized = maximized
     save()
 end)
 
@@ -53,6 +53,21 @@ local function observeWindows()
     if changed then save() end
 end
 
+local function publishWindows()
+    local enabled = noctalia.getConfig("show_windows") and profile.layout == "dashboard"
+    local cards = enabled and windows and workspaces
+        and usage.windowCards(windows, workspaces, identities) or {}
+    local layout = noctalia.getConfig("window_layout")
+    noctalia.state.set("openWindows", usage.windowGroups(cards, layout, noctalia.getConfig("group_windows")))
+end
+
+noctalia.state.watch("setLayout", function(layout)
+    if layout ~= "compact" and layout ~= "dashboard" then return end
+    profile.layout = layout
+    publishWindows()
+    save()
+end)
+
 -- The layer is recreated on each workspace change; keep one catalog per service run.
 local function catalogError(reason)
     noctalia.log("Application catalog failed: " .. reason)
@@ -70,6 +85,7 @@ local started = noctalia.runAsync({ "/usr/bin/python3", noctalia.pluginDir() .. 
         return
     end
     identities = usage.identities(apps)
+    publishWindows()
     observeWindows() -- Resolve new windows that arrived while the catalog loaded.
     noctalia.state.set("catalog", { apps = apps })
 end)
@@ -118,6 +134,7 @@ function onConfigChanged()
         tracking, live = enabled, nil
         observeWindows()
     end
+    publishWindows()
     -- Noctalia replaces the layer definition on settings changes, but keeps this service.
     shown = nil
     reconcile()
@@ -149,5 +166,6 @@ noctalia.compositor.subscribe({ events = { "workspaces", "windows", "layers", "o
     else
         return
     end
+    if event ~= "layers" then publishWindows() end
     reconcile()
 end)

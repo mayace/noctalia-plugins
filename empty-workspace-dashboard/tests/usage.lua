@@ -41,6 +41,61 @@ assert(#profile.pins == 1 and next(profile.stats) == nil)
 assert(next(usage.restore(nil).stats) == nil)
 assert(profile.layout == "compact" and usage.restore(nil).layout == "compact")
 assert(usage.restore({ layout = "unknown" }).layout == "compact")
+assert(profile.maximized == false and usage.restore({ maximized = "true" }).maximized == false)
+profile.maximized = true
+assert(usage.restore(profile).maximized == true)
 profile.layout = "dashboard"
 assert(usage.restore(profile).layout == "dashboard")
+local spaces = { { id = "a", name = "1" }, { id = "b", name = "2" } }
+local first = { id = "x", app_id = "Editor", title = "Document", workspace = "a", output = "DP-1" }
+local second = { id = "y", app_id = "Editor", workspace = "b", output = "DP-2" }
+local ids = { editor = "editor.desktop" }
+local cards = usage.windowCards({ first, second }, spaces, ids)
+assert(#cards == 2 and cards[1].id == "x" and cards[2].id == "y")
+assert(cards[1].app == ids.editor and cards[1].title == "Document")
+assert(cards[2].title == nil and cards[2].fallback == "Editor")
+first.workspace, first.output = "b", "DP-2"
+cards = usage.windowCards({ first }, spaces, {})
+assert(#cards == 1 and cards[1].location == "DP-2 · WS 2" and not cards[1].app)
+assert(#usage.windowCards({}, spaces, ids) == 0)
+local workspaces = {
+    { id = "ten", index = 10, name = "10" },
+    { id = "two", index = 2, name = "2" },
+    { id = "other", index = 2, name = "2" },
+}
+local windows = {
+    { id = "a", output = "DP-2", workspace = "other" },
+    { id = "b", output = "DP-1", workspace = "ten" },
+    { id = "c", output = "DP-1", workspace = "two" },
+    { id = "d", output = "DP-1", workspace = "missing" },
+    { id = "e", output = "DP-1", workspace = "two" },
+}
+local function groups()
+    return usage.windowGroups(usage.windowCards(windows, workspaces, {}), "workspace")
+end
+local grouped = groups()
+assert(#grouped == 4 and grouped[1].label == "DP-1 · WS 2")
+assert(grouped[1].cards[1].id == "c" and grouped[1].cards[2].id == "e")
+assert(grouped[2].label == "DP-1 · WS 10" and grouped[3].label == "DP-1")
+assert(grouped[4].label == "DP-2 · WS 2")
+windows[2].workspace = "two"
+grouped = groups()
+assert(#grouped == 3 and grouped[1].cards[1].id == "b")
+local snapshot = usage.windowCards(windows, workspaces, {})
+local flat = usage.windowGroups(snapshot, "flat")
+assert(#flat == 1 and not flat[1].label and flat[1].cards[1].id == "a")
+assert(#usage.windowGroups({}, "workspace") == 0)
+assert(#usage.windowGroups(snapshot, "auto", true) == #grouped)
+assert(#usage.windowGroups(snapshot, "auto", false) == 1)
+assert(#usage.windowGroups(snapshot, "flat", true) == 1)
+for _, layout in ipairs({ "columns", "rows" }) do
+    local outputs = usage.windowGroups(snapshot, layout)
+    assert(#outputs == 2 and outputs[1].label == "DP-1" and outputs[2].label == "DP-2")
+    assert(outputs[1].layout == layout and #outputs[1].cards == 4)
+    assert(outputs[1].cards[1].workspaceLabel == "2" and outputs[2].cards[1].id == "a")
+    windows[1].output = "DP-1"
+    local moved = usage.windowGroups(usage.windowCards(windows, workspaces, {}), layout)
+    assert(#moved == 1 and #moved[1].cards == 5)
+    windows[1].output = "DP-2"
+end
 print("Usage tests passed")

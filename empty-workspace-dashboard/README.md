@@ -28,10 +28,21 @@ NOCTALIA_BIN=/path/to/patched/noctalia ./empty-workspace-dashboard/install.sh
 
 Opening Noctalia’s desktop widget editor hides the dashboard so the editor toolbar can receive clicks. Closing the editor restores the dashboard only if the focused workspace is still empty.
 
-Switch to an empty workspace. Use the **grid/list button** beside Settings to change layouts without clearing your search. The selected app stays selected when it’s available in the new list.
+Switch to an empty workspace. Use the **grid/list button** in the header to change layouts without clearing your search. The selected app stays selected when it’s available in the new list.
 
 - **Compact** (default) shows Pinned, Recently opened, Most opened, then All applications in alphabetical order. Typing replaces these sections with one fuzzy search list.
 - **Dashboard** shows a scrollable grid of pins above the app list and separate Recently opened and Most opened cards on the right. Typing filters only the list. Click a pin or card entry, or use **Tab / Shift+Tab** and **Enter** to open it.
+
+**Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus`. Scroll for more windows. Search still filters applications only. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
+
+Choose **Open window layout** in plugin settings. **Use previous grouping setting** honors the existing workspace toggle (Flat on new installs).
+
+- **Flat** shows all windows in one grid.
+- **Workspace** groups windows under headings like **DP-1 · WS 2**, sorted numerically within each monitor.
+- **Output columns** gives each monitor with windows its own independently scrollable column. If the columns won't fit, the dashboard uses rows without changing your preference.
+- **Output rows** puts each monitor's windows under its own heading in one scrolling list.
+
+In Dashboard mode, click **Maximize** beside Settings to fill the same usable area as a maximized window, leaving reserved bars visible. Click **Restore** to return to the centered dashboard. The plugin remembers this choice across workspaces and restarts. Compact mode stays the same size.
 
 Both layouts omit hidden or empty sections. Search works even if every section is hidden. The layout preference applies across monitors and restarts. If an output has less than 856 × 616 logical pixels available after scaling and reserved bars, it uses compact mode without changing your preference.
 
@@ -59,7 +70,7 @@ Each newly observed window counts once, including windows opened outside the das
 
 Turning tracking off stops collection but keeps saved statistics. Click the **Reset statistics** icon beside the layout toggle, then **Clear** to remove counts and timestamps without changing pins or the layout preference. The reset button appears only when statistics exist.
 
-The service stores the layout preference, ordered pins, and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
+The service stores the layout and maximize preferences, ordered pins, and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
 
 ## Known limitations
 

@@ -30,6 +30,34 @@ description_key = "settings.track_usage_description"
 default = false
 
 [[setting]]
+key = "show_windows"
+type = "bool"
+label_key = "settings.show_windows"
+default = true
+
+[[setting]]
+key = "window_layout"
+type = "select"
+label_key = "settings.window_layout"
+default = "auto"
+options = [
+    { value = "auto", label_key = "settings.layout_auto" },
+    { value = "flat", label_key = "settings.layout_flat" },
+    { value = "workspace", label_key = "settings.layout_workspace" },
+    { value = "columns", label_key = "settings.layout_columns" },
+    { value = "rows", label_key = "settings.layout_rows" },
+]
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "group_windows"
+type = "bool"
+label_key = "settings.group_windows"
+default = false
+advanced = true
+visible_when = { key = "window_layout", values = ["auto"] }
+
+[[setting]]
 key = "show_pinned"
 type = "bool"
 label_key = "settings.show_pinned"

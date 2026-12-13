@@ -3,15 +3,15 @@ local profile = noctalia.state.get("profile") or usage.restore(nil)
 local confirming = false
 local BATCH_SIZE = 8
 local resultLimit = BATCH_SIZE
-local GRID_COLUMNS = 8
-local pinLimit = GRID_COLUMNS * 3
+local pinRows = 3
 -- 446px list + 14px gap + 336px cards + 44px padding.
 local DASH_WIDTH, DASH_HEIGHT = 840, 600
 -- The patched host only exposes the connector during layer initialization.
 local outputName = layer.outputName()
 local areas = noctalia.state.get("areas") or {}
+local openWindows = noctalia.state.get("openWindows") or {}
 local dashboard = false
-local dashboardHeight = DASH_HEIGHT
+local dashboardWidth, dashboardHeight = DASH_WIDTH, DASH_HEIGHT
 local pins, recent, frequent = {}, {}, {}
 local catalog
 local byId = {}
@@ -67,7 +67,10 @@ local function updateSections()
     local area = areas[outputName]
     dashboard = profile.layout == "dashboard" and area ~= nil
         and area.width >= DASH_WIDTH + 16 and area.height >= DASH_HEIGHT + 16
-    if dashboard then dashboardHeight = math.clamp(area.height - 32, DASH_HEIGHT, 800) end
+    if dashboard then
+        dashboardWidth = profile.maximized and area.width or DASH_WIDTH
+        dashboardHeight = profile.maximized and area.height or math.clamp(area.height - 32, DASH_HEIGHT, 800)
+    end
     local apps = catalog and catalog.apps or {}
     pins = {}
     if noctalia.getConfig("show_pinned") then
@@ -85,7 +88,8 @@ local function lastOpened(entry) return relativeTime(entry.lastOpened) end
 local function openCount(entry) return entry.count .. "×" end
 
 local function filter()
-    resultLimit = dashboard and BATCH_SIZE * 2 or BATCH_SIZE
+    -- Keep enough rows to scroll even on tall maximized outputs.
+    resultLimit = dashboard and math.max(BATCH_SIZE * 2, math.ceil(dashboardHeight / 44)) or BATCH_SIZE
     selected = 1
     failure = nil
     matches = {}
@@ -239,6 +243,16 @@ local function header()
             noctalia.state.set("setLayout", prefersDashboard and "compact" or "dashboard")
         end,
     }))
+    if dashboard then
+        table.insert(controls, ui.button({
+            key = "maximize", glyph = profile.maximized and "minimize" or "maximize", variant = "ghost", controlSize = "sm",
+            tooltip = profile.maximized and "Restore dashboard" or "Maximize dashboard",
+            onClick = function()
+                searchId += 1
+                noctalia.state.set("setMaximized", not profile.maximized)
+            end,
+        }))
+    end
     table.insert(controls, ui.button({
         key = "settings", glyph = "settings", variant = "ghost", controlSize = "sm",
         tooltip = "Dashboard settings",
@@ -293,6 +307,8 @@ end
 
 local function pinGrid()
     local rows, cells = {}, {}
+    local columns = math.floor((dashboardWidth - 44 + 4) / (94 + 4))
+    local pinLimit = columns * pinRows
     for index = 1, math.min(pinLimit, #pins) do
         local app = pins[index]
         table.insert(cells, ui.column({
@@ -302,7 +318,7 @@ local function pinGrid()
             appIcon(app, "on_surface"),
             ui.label({ text = app.name, fontSize = 12, maxLines = 1, maxWidth = 90, color = "on_surface" }),
         }))
-        if #cells == GRID_COLUMNS or index == #pins then
+        if #cells == columns or index == #pins then
             table.insert(rows, ui.row({ gap = 4 }, cells))
             cells = {}
         end
@@ -312,11 +328,91 @@ local function pinGrid()
             flexGrow = 1,
             onScroll = function(offset, maximum)
                 if pinLimit < #pins and tonumber(maximum) - tonumber(offset) < 60 then
-                    pinLimit += GRID_COLUMNS * 2
+                    pinRows += 2
                     render()
                 end
             end,
         }, rows),
+    })
+end
+
+local function focusWindow(id)
+    local started = noctalia.runAsync({ "umbriel", "msg", "window-focus", id }, function(result)
+        if result.exitCode ~= 0 then
+            failure = "Could not focus window"
+            render()
+        end
+    end)
+    if not started then
+        failure = "Could not start Umbriel"
+        render()
+    end
+end
+
+local function appendWindowCards(rows, group, columns, width)
+    local cells = {}
+    for index, window in ipairs(group.cards) do
+        local app = byId[window.app]
+        local title = window.title or (app and app.name) or window.fallback
+        local caption = title
+        if group.label and group.layout ~= "workspace" and window.workspaceLabel then
+            caption = "WS " .. window.workspaceLabel .. " · " .. title
+        end
+        local text = { ui.label({ text = caption, maxLines = 1, maxWidth = width - 60, color = "on_surface" }) }
+        if not group.label then
+            table.insert(text, ui.label({
+                text = window.location, maxLines = 1, maxWidth = width - 60, fontSize = 12, color = "on_surface_variant",
+            }))
+        end
+        table.insert(cells, ui.row({
+            key = window.id, width = width, height = group.label and 36 or 54, paddingH = 10, gap = 8, align = "center",
+            radius = 10, border = "on_surface/0.15", borderWidth = 1, tooltip = title,
+            onClick = function() focusWindow(window.id) end,
+        }, {
+            app and appIcon(app, "on_surface") or ui.glyph({ name = "apps", size = 24, color = "on_surface" }),
+            ui.column({ gap = 2 }, text),
+        }))
+        if #cells == columns or index == #group.cards then
+            table.insert(rows, ui.row({ gap = 6, height = group.label and 40 or 58 }, cells))
+            cells = {}
+        end
+    end
+end
+
+local function outputColumns(width)
+    local columns, longest = {}, 0
+    for _, group in ipairs(openWindows) do
+        local rows = {}
+        appendWindowCards(rows, group, 1, width)
+        longest = math.max(longest, #rows)
+        table.insert(columns, ui.column({ key = group.label, width = width }, {
+            ui.row({ height = 22, align = "center" }, { heading(group.label) }),
+            ui.scroll({ key = group.label, flexGrow = 1 }, rows),
+        }))
+    end
+    local visible = math.min(longest, dashboardHeight >= 720 and 3 or 1)
+    return ui.row({ key = "output-columns", height = 22 + visible * 40, gap = 6 }, columns)
+end
+
+local function windowGrid()
+    local rows = {}
+    local available = dashboardWidth - 44 + 6
+    local columns = math.floor(available / 250)
+    if openWindows[1].layout == "columns" and #openWindows <= columns then
+        return outputColumns(math.floor(available / #openWindows) - 6)
+    end
+    local width = math.floor(available / columns) - 6
+    for _, group in ipairs(openWindows) do
+        if group.label then
+            table.insert(rows, ui.row({ height = 22, align = "center" }, { heading(group.label) }))
+        end
+        appendWindowCards(rows, group, columns, width)
+    end
+    local grouped = openWindows[1].label ~= nil
+    local height = grouped and (#openWindows * 22 + (#rows - #openWindows) * 40) or #rows * 58
+    local limit = (dashboardHeight >= 720 and 2 or 1) * (grouped and 62 or 58)
+    return ui.column({ key = "windows", height = math.min(height, limit) }, {
+        ui.scroll({ flexGrow = 1 }, rows),
     })
 end
 
@@ -347,6 +443,10 @@ render = function()
         table.insert(content, heading("Pinned"))
         table.insert(content, pinGrid())
     end
+    if dashboard and #openWindows > 0 then
+        table.insert(content, heading("Open windows"))
+        table.insert(content, windowGrid())
+    end
     local list = appList()
     if dashboard and (#recent > 0 or #frequent > 0) then
         local cards = {}
@@ -364,8 +464,8 @@ render = function()
     }))
     layer.render(ui.column({ flexGrow = 1, align = "center", justify = "center" }, {
         ui.column({
-            width = dashboard and DASH_WIDTH or 490, height = dashboard and dashboardHeight or 500,
-            padding = 22, gap = 12, fill = background, radius = 20,
+            width = dashboard and dashboardWidth or 490, height = dashboard and dashboardHeight or 500,
+            padding = 22, gap = 12, fill = background, radius = dashboard and profile.maximized and 0 or 20,
         }, content),
     }))
     layer.setNeedsFrameTick(pendingIcons)
@@ -420,6 +520,11 @@ function onConfigChanged()
     background = backgroundFill()
     refresh()
 end
+
+noctalia.state.watch("openWindows", function(value)
+    openWindows = value
+    if dashboard then render() end
+end)
 
 noctalia.state.watch("profile", function(value)
     profile = value

@@ -1,8 +1,9 @@
 local usage = {}
 
 function usage.restore(saved)
-    local profile = { pins = {}, stats = {}, layout = "compact" }
+    local profile = { pins = {}, stats = {}, layout = "compact", maximized = false }
     if type(saved) ~= "table" then return profile end
+    profile.maximized = saved.maximized == true
     if saved.layout == "dashboard" then profile.layout = "dashboard" end
     local seen = {}
     if type(saved.pins) == "table" then
@@ -42,6 +43,55 @@ function usage.identities(apps)
         end
     end
     return ids
+end
+
+function usage.windowCards(windows, workspaces, identities)
+    local spaces, cards = {}, {}
+    for _, ws in ipairs(workspaces) do spaces[ws.id] = ws end
+    for _, window in ipairs(windows) do
+        local appId = window.app_id or ""
+        local ws = spaces[window.workspace]
+        local label = ws and (ws.name ~= "" and ws.name or ws.index)
+        local output = window.output
+        if not output or output == "" then output = (ws and ws.output) or "Other windows" end
+        table.insert(cards, {
+            id = window.id, app = identities[normalize(appId)] or nil,
+            title = window.title ~= "" and window.title or nil,
+            fallback = appId ~= "" and appId or "Untitled window",
+            output = output, workspace = label and ws.id, workspaceLabel = label, index = ws and tonumber(ws.index),
+            location = label and (output .. " · WS " .. label) or output,
+        })
+    end
+    return cards
+end
+
+-- A single untitled group preserves the compositor's order in flat mode.
+function usage.windowGroups(cards, layout, legacyGrouped)
+    if #cards == 0 then return {} end
+    if layout == "auto" then layout = legacyGrouped and "workspace" or "flat" end
+    if layout == "flat" then return { { cards = cards } } end
+    local byWorkspace = layout == "workspace"
+
+    local outputs, groups = {}, {}
+    for _, card in ipairs(cards) do
+        local spaces = outputs[card.output] or {}
+        outputs[card.output] = spaces
+        local key = byWorkspace and card.workspace or ""
+        local group = spaces[key]
+        if not group then
+            group = { layout = layout, label = byWorkspace and card.location or card.output, cards = {} }
+            spaces[key] = group
+            table.insert(groups, group)
+        end
+        table.insert(group.cards, card)
+    end
+    table.sort(groups, function(left, right)
+        local a, b = left.cards[1], right.cards[1]
+        if a.output ~= b.output then return a.output < b.output end
+        if a.index ~= b.index then return (a.index or math.huge) < (b.index or math.huge) end
+        return (a.workspace or "") < (b.workspace or "")
+    end)
+    return groups
 end
 
 -- nil previous = baseline. true = already accounted for; false = waiting for an ID.
