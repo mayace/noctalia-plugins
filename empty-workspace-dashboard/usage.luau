@@ -1,8 +1,9 @@
 local usage = {}
 
 function usage.restore(saved)
-    local profile = { pins = {}, stats = {} }
+    local profile = { pins = {}, stats = {}, layout = "compact" }
     if type(saved) ~= "table" then return profile end
+    if saved.layout == "dashboard" then profile.layout = "dashboard" end
     local seen = {}
     if type(saved.pins) == "table" then
         for _, id in ipairs(saved.pins) do

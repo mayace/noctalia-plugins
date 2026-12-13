@@ -39,4 +39,8 @@ assert(#frequent == 1 and frequent[1] == apps[3])
 local profile = usage.restore({ pins = { "a.desktop", false, "a.desktop" }, stats = { invalid = {} } })
 assert(#profile.pins == 1 and next(profile.stats) == nil)
 assert(next(usage.restore(nil).stats) == nil)
+assert(profile.layout == "compact" and usage.restore(nil).layout == "compact")
+assert(usage.restore({ layout = "unknown" }).layout == "compact")
+profile.layout = "dashboard"
+assert(usage.restore(profile).layout == "dashboard")
 print("Usage tests passed")

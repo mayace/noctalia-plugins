@@ -28,7 +28,12 @@ NOCTALIA_BIN=/path/to/patched/noctalia ./empty-workspace-dashboard/install.sh
 
 Opening Noctalia’s desktop widget editor hides the dashboard so the editor toolbar can receive clicks. Closing the editor restores the dashboard only if the focused workspace is still empty.
 
-Switch to an empty workspace. The dashboard shows **Pinned**, **Recently opened**, **Most opened**, then **All applications** in alphabetical order. Empty sections are omitted. Type part of an app name to replace these sections with one fuzzy search list, even when every section is hidden.
+Switch to an empty workspace. Use the **grid/list button** beside Settings to change layouts without clearing your search. The selected app stays selected when it’s available in the new list.
+
+- **Compact** (default) shows Pinned, Recently opened, Most opened, then All applications in alphabetical order. Typing replaces these sections with one fuzzy search list.
+- **Dashboard** shows a scrollable grid of pins above the app list and separate Recently opened and Most opened cards on the right. Typing filters only the list. Click a pin or card entry, or use **Tab / Shift+Tab** and **Enter** to open it.
+
+Both layouts omit hidden or empty sections. Search works even if every section is hidden. The layout preference applies across monitors and restarts. If an output has less than 856 × 616 logical pixels available after scaling and reserved bars, it uses compact mode without changing your preference.
 
 - **Up / Down** select a result. **Enter** opens it.
 - **Ctrl+P** or the **Pin / Unpin** button toggles the app’s pin, including in search. Pins appear in the order you added them.
@@ -52,9 +57,9 @@ Tracking is **off by default**. In **Noctalia Settings → Plugins → Empty Wor
 
 Each newly observed window counts once, including windows opened outside the dashboard on other workspaces. Existing windows at startup, reconnect or tracking enablement are ignored. Moving or focusing a window, opening a browser tab, and activating an existing instance do not count. The dashboard matches desktop IDs and `StartupWMClass` aliases, skipping unknown or ambiguous matches.
 
-Turning tracking off stops collection but keeps saved statistics. **Reset stats → Clear** in the dashboard removes counts and timestamps, not pins. The reset button appears only when statistics exist.
+Turning tracking off stops collection but keeps saved statistics. **Reset stats → Clear** in the dashboard removes counts and timestamps, not pins or the layout preference. The reset button appears only when statistics exist.
 
-The service stores ordered pins and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
+The service stores the layout preference, ordered pins, and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
 
 ## Known limitations
 

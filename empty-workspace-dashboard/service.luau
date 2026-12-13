@@ -21,9 +21,15 @@ local function save()
     local saved = path and data and noctalia.writeFile(path, data)
     noctalia.state.set("profile", profile)
     if not saved then
-        noctalia.notifyError("Application dashboard", "Could not save pins and usage statistics")
+        noctalia.notifyError("Application dashboard", "Could not save dashboard profile")
     end
 end
+
+noctalia.state.watch("setLayout", function(layout)
+    if layout ~= "compact" and layout ~= "dashboard" then return end
+    profile.layout = layout
+    save()
+end)
 
 noctalia.state.watch("togglePin", function(id)
     local index = table.find(profile.pins, id)
@@ -117,9 +123,22 @@ function onConfigChanged()
     reconcile()
 end
 
-noctalia.compositor.subscribe({ events = { "workspaces", "windows", "layers" } }, function(event, data)
+-- Umbriel reports post-scale logical bounds with exclusive zones already removed.
+local function publishAreas(outputs)
+    local areas = {}
+    for _, output in ipairs(outputs) do
+        areas[output.name] = output.usable_area
+    end
+    noctalia.state.set("areas", areas)
+end
+
+noctalia.compositor.subscribe({ events = { "workspaces", "windows", "layers", "outputs" } }, function(event, data)
     if event == "reset" then
         workspaces, windows, layers, live = nil, nil, nil, nil
+        publishAreas({})
+    elseif event == "outputs" then
+        publishAreas(data)
+        return
     elseif event == "workspaces" then
         workspaces = data
     elseif event == "windows" then

@@ -3,6 +3,16 @@ local profile = noctalia.state.get("profile") or usage.restore(nil)
 local confirming = false
 local BATCH_SIZE = 8
 local resultLimit = BATCH_SIZE
+local GRID_COLUMNS = 8
+local pinLimit = GRID_COLUMNS * 3
+-- 446px list + 14px gap + 336px cards + 44px padding.
+local DASH_WIDTH, DASH_HEIGHT = 840, 600
+-- The patched host only exposes the connector during layer initialization.
+local outputName = layer.outputName()
+local areas = noctalia.state.get("areas") or {}
+local dashboard = false
+local dashboardHeight = DASH_HEIGHT
+local pins, recent, frequent = {}, {}, {}
 local catalog
 local byId = {}
 local matches = {}
@@ -53,27 +63,38 @@ local function section(title, apps, formatDetail)
     end
 end
 
+local function updateSections()
+    local area = areas[outputName]
+    dashboard = profile.layout == "dashboard" and area ~= nil
+        and area.width >= DASH_WIDTH + 16 and area.height >= DASH_HEIGHT + 16
+    if dashboard then dashboardHeight = math.clamp(area.height - 32, DASH_HEIGHT, 800) end
+    local apps = catalog and catalog.apps or {}
+    pins = {}
+    if noctalia.getConfig("show_pinned") then
+        for _, id in ipairs(profile.pins) do
+            if byId[id] then table.insert(pins, byId[id]) end
+        end
+    end
+    recent = noctalia.getConfig("show_recent")
+        and usage.ranked(apps, profile.stats, false, noctalia.getConfig("recent_limit")) or {}
+    frequent = noctalia.getConfig("show_frequent")
+        and usage.ranked(apps, profile.stats, true, noctalia.getConfig("frequent_limit")) or {}
+end
+
+local function lastOpened(entry) return relativeTime(entry.lastOpened) end
+local function openCount(entry) return entry.count .. "×" end
+
 local function filter()
-    resultLimit = BATCH_SIZE
+    resultLimit = dashboard and BATCH_SIZE * 2 or BATCH_SIZE
     selected = 1
     failure = nil
     matches = {}
     local apps = catalog and catalog.apps or {}
     if query == "" then
-        if noctalia.getConfig("show_pinned") then
-            local pins = {}
-            for _, id in ipairs(profile.pins) do
-                if byId[id] then table.insert(pins, byId[id]) end
-            end
+        if not dashboard then
             section("Pinned", pins)
-        end
-        if noctalia.getConfig("show_recent") then
-            local recent = usage.ranked(apps, profile.stats, false, noctalia.getConfig("recent_limit"))
-            section("Recently opened", recent, function(entry) return relativeTime(entry.lastOpened) end)
-        end
-        if noctalia.getConfig("show_frequent") then
-            local frequent = usage.ranked(apps, profile.stats, true, noctalia.getConfig("frequent_limit"))
-            section("Most opened", frequent, function(entry) return entry.count .. "×" end)
+            section("Recently opened", recent, lastOpened)
+            section("Most opened", frequent, openCount)
         end
         if noctalia.getConfig("show_all") then section("All applications", apps) end
         return
@@ -125,16 +146,26 @@ local function togglePin(item)
     if item then noctalia.state.set("togglePin", item.app.id) end
 end
 
+-- The grid and both cards share the list's icon lookup budget and cache.
+local lookups, pendingIcons
+local function appIcon(app, color)
+    if app.iconPath == nil then
+        if lookups < BATCH_SIZE then
+            lookups += 1
+            app.iconPath = noctalia.appIconPath(app.icon, 28) or false
+        else
+            pendingIcons = true
+        end
+    end
+    return app.iconPath and ui.image({ path = app.iconPath, width = 28, height = 28, fit = "contain" })
+        or ui.glyph({ name = "apps", size = 24, color = color })
+end
+
 local function resultRow(item, active)
     local app = item.app
-    if app.iconPath == nil then
-        app.iconPath = noctalia.appIconPath(app.icon, 28) or false
-    end
     local color = active and "on_primary" or "on_surface"
-    local icon = app.iconPath and ui.image({ path = app.iconPath, width = 28, height = 28, fit = "contain" })
-        or ui.glyph({ name = "apps", size = 24, color = color })
     local content = {
-        icon,
+        appIcon(app, color),
         ui.label({ text = app.name, color = color, maxLines = 1, maxWidth = item.detail and 190 or 260 }),
     }
     if item.detail then
@@ -188,6 +219,19 @@ local function header()
             render()
         end }))
     end
+    local prefersDashboard = profile.layout == "dashboard"
+    local tooltip = prefersDashboard and "Switch to compact layout" or "Switch to dashboard layout"
+    if prefersDashboard and not dashboard then
+        tooltip = "Keep compact layout (not enough space for dashboard here)"
+    end
+    table.insert(controls, ui.button({
+        key = "layout", glyph = prefersDashboard and "list" or "layout-grid", variant = "ghost", controlSize = "sm",
+        tooltip = tooltip,
+        onClick = function()
+            searchId += 1
+            noctalia.state.set("setLayout", prefersDashboard and "compact" or "dashboard")
+        end,
+    }))
     table.insert(controls, ui.button({
         key = "settings", glyph = "settings", variant = "ghost", controlSize = "sm",
         tooltip = "Dashboard settings",
@@ -196,7 +240,7 @@ local function header()
     return ui.row({ align = "center", gap = 6 }, controls)
 end
 
-render = function()
+local function appList()
     local rows = {}
     for index = 1, math.min(resultLimit, #matches) do
         local item = matches[index]
@@ -217,30 +261,111 @@ render = function()
         table.insert(rows, ui.label({ text = message, color = "on_surface_variant" }))
     end
 
-    layer.render(ui.column({ flexGrow = 1, align = "center", justify = "center" }, {
-        ui.column({ width = 490, height = 500, padding = 22, gap = 12, fill = background, radius = 20 }, {
-            header(),
-            ui.input({
-                key = "search-" .. searchId, value = query, focus = true, placeholder = "Search applications…",
-                onChange = function(text)
-                    query = text
-                    filter()
-                    render()
-                end,
-                onSubmit = function()
-                    if matches[selected] then launch(matches[selected].app) end
-                end,
-            }),
-            ui.scroll({
-                key = "results", flexGrow = 1, gap = 4, onScroll = scrolled,
-                revealKey = matches[selected] and matches[selected].key,
-            }, rows),
-            ui.label({
-                text = failure or "↑ ↓ select · Enter opens · Ctrl+P pin · Esc clears",
-                color = failure and "error" or "on_surface_variant", maxLines = 1, maxWidth = 410,
-            }),
+    return ui.column({ key = "list", flexGrow = 1, gap = 12 }, {
+        ui.input({
+            key = "search-" .. searchId, value = query, focus = true, placeholder = "Search applications…",
+            onChange = function(text)
+                query = text
+                filter()
+                render()
+            end,
+            onSubmit = function()
+                if matches[selected] then launch(matches[selected].app) end
+            end,
         }),
+        ui.scroll({
+            key = "results", flexGrow = 1, gap = 4, onScroll = scrolled,
+            revealKey = matches[selected] and matches[selected].key,
+        }, rows),
+    })
+end
+
+local function heading(title)
+    return ui.label({ text = title, color = "primary", fontSize = 13 })
+end
+
+local function pinGrid()
+    local rows, cells = {}, {}
+    for index = 1, math.min(pinLimit, #pins) do
+        local app = pins[index]
+        table.insert(cells, ui.column({
+            key = app.id, width = 94, height = 64, align = "center", justify = "center", gap = 4,
+            tooltip = app.name, onClick = function() launch(app) end,
+        }, {
+            appIcon(app, "on_surface"),
+            ui.label({ text = app.name, fontSize = 12, maxLines = 1, maxWidth = 90, color = "on_surface" }),
+        }))
+        if #cells == GRID_COLUMNS or index == #pins then
+            table.insert(rows, ui.row({ gap = 4 }, cells))
+            cells = {}
+        end
+    end
+    return ui.column({ key = "pins", height = math.min(#rows, 2) * 64 }, {
+        ui.scroll({
+            flexGrow = 1,
+            onScroll = function(offset, maximum)
+                if pinLimit < #pins and tonumber(maximum) - tonumber(offset) < 60 then
+                    pinLimit += GRID_COLUMNS * 2
+                    render()
+                end
+            end,
+        }, rows),
+    })
+end
+
+local function usageCard(title, apps, detail)
+    local rows = {}
+    for _, app in ipairs(apps) do
+        table.insert(rows, ui.row({
+            key = app.id, height = 36, align = "center", gap = 8, onClick = function() launch(app) end,
+        }, {
+            appIcon(app, "on_surface"),
+            ui.label({ text = app.name, maxLines = 1, maxWidth = 174, color = "on_surface" }),
+            ui.spacer({ flexGrow = 1 }),
+            ui.label({ text = detail(profile.stats[app.id]), fontSize = 12, color = "on_surface_variant" }),
+        }))
+    end
+    return ui.column({
+        key = title, flexGrow = 1, padding = 10, gap = 6, radius = 12,
+        border = "on_surface/0.15", borderWidth = 1,
+    }, {
+        heading(title), ui.scroll({ flexGrow = 1 }, rows),
+    })
+end
+
+render = function()
+    lookups, pendingIcons = 0, false
+    local content = { header() }
+    if dashboard and #pins > 0 then
+        table.insert(content, heading("Pinned"))
+        table.insert(content, pinGrid())
+    end
+    local list = appList()
+    if dashboard and (#recent > 0 or #frequent > 0) then
+        local cards = {}
+        if #recent > 0 then table.insert(cards, usageCard("Recently opened", recent, lastOpened)) end
+        if #frequent > 0 then table.insert(cards, usageCard("Most opened", frequent, openCount)) end
+        table.insert(content, ui.row({ key = "columns", flexGrow = 1, gap = 14 }, {
+            list, ui.column({ width = 336, gap = 12 }, cards),
+        }))
+    else
+        table.insert(content, list)
+    end
+    table.insert(content, ui.label({
+        text = failure or "↑ ↓ select · Enter opens · Ctrl+P pin · Esc clears",
+        color = failure and "error" or "on_surface_variant", maxLines = 1, maxWidth = 410,
     }))
+    layer.render(ui.column({ flexGrow = 1, align = "center", justify = "center" }, {
+        ui.column({
+            width = dashboard and DASH_WIDTH or 490, height = dashboard and dashboardHeight or 500,
+            padding = 22, gap = 12, fill = background, radius = 20,
+        }, content),
+    }))
+    layer.setNeedsFrameTick(pendingIcons)
+end
+
+function onFrameTick()
+    if pendingIcons then render() end
 end
 
 function onKey(chord, pressed, repeated)
@@ -266,13 +391,19 @@ end
 local function refresh()
     local current = matches[selected]
     local oldIndex, oldLimit = selected, resultLimit
+    local wasDashboard = dashboard
+    updateSections()
     filter()
     if current then
         selected = math.max(1, math.min(oldIndex, #matches))
         for index, item in ipairs(matches) do
-            if item.key == current.key then selected = index; break end
+            -- A compact-only section can disappear when switching to the dashboard.
+            if item.key == current.key or (not wasDashboard and dashboard and item.app == current.app) then
+                selected = index
+                break
+            end
         end
-        resultLimit = math.max(oldLimit, selected)
+        resultLimit = math.max(resultLimit, oldLimit, selected)
     end
     render()
 end
@@ -287,10 +418,17 @@ noctalia.state.watch("profile", function(value)
     refresh()
 end)
 
+noctalia.state.watch("areas", function(value)
+    local before, after = areas[outputName] or {}, value[outputName] or {}
+    areas = value
+    if before.width ~= after.width or before.height ~= after.height then refresh() end
+end)
+
 local function loadCatalog(value)
     catalog = value
     byId = {}
     for _, app in ipairs(catalog and catalog.apps or {}) do byId[app.id] = app end
+    updateSections()
     filter()
     render()
 end
