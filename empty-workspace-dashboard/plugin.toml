@@ -6,6 +6,71 @@ plugin_api = 54
 description = "Search and launch installed applications on the focused empty Umbriel workspace."
 dependencies = ["python", "python-gobject", "glib2"]
 
+[[setting]]
+key = "follow_bar_opacity"
+type = "bool"
+label_key = "settings.follow_bar_opacity"
+default = true
+
+[[setting]]
+key = "background_opacity"
+type = "int"
+label_key = "settings.background_opacity"
+default = 25
+min = 0
+max = 100
+step = 1
+visible_when = { key = "follow_bar_opacity", values = ["false"] }
+
+[[setting]]
+key = "track_usage"
+type = "bool"
+label_key = "settings.track_usage"
+description_key = "settings.track_usage_description"
+default = false
+
+[[setting]]
+key = "show_pinned"
+type = "bool"
+label_key = "settings.show_pinned"
+default = true
+
+[[setting]]
+key = "show_recent"
+type = "bool"
+label_key = "settings.show_recent"
+default = true
+
+[[setting]]
+key = "recent_limit"
+type = "int"
+label_key = "settings.recent_limit"
+default = 5
+min = 1
+max = 20
+visible_when = { key = "show_recent", values = ["true"] }
+
+[[setting]]
+key = "show_frequent"
+type = "bool"
+label_key = "settings.show_frequent"
+default = true
+
+[[setting]]
+key = "frequent_limit"
+type = "int"
+label_key = "settings.frequent_limit"
+default = 5
+min = 1
+max = 20
+visible_when = { key = "show_frequent", values = ["true"] }
+
+[[setting]]
+key = "show_all"
+type = "bool"
+label_key = "settings.show_all"
+default = true
+
 [[service]]
 id = "watcher"
 entry = "service.luau"
@@ -17,5 +82,5 @@ layer = "bottom"
 anchors = ["top", "bottom", "left", "right"]
 exclusive_zone = 0
 keyboard = "on_demand"
-capture_keys = ["Up", "Down", "Escape"]
+capture_keys = ["Up", "Down", "Escape", "ctrl+p"]
 output = "focused"

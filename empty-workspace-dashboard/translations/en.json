@@ -1,0 +1,12 @@
+{
+  "settings.follow_bar_opacity": "Follow bar opacity",
+  "settings.background_opacity": "Background opacity (%)",
+  "settings.track_usage": "Track application openings",
+  "settings.track_usage_description": "Count new windows from all workspaces on this device. Turning this off stops collection without clearing saved counts.",
+  "settings.show_pinned": "Show pinned applications",
+  "settings.show_recent": "Show recently opened",
+  "settings.recent_limit": "Recent applications",
+  "settings.show_frequent": "Show most opened",
+  "settings.frequent_limit": "Most-opened applications",
+  "settings.show_all": "Show all applications"
+}

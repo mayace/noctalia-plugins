@@ -2,6 +2,51 @@ if noctalia.compositor.name() ~= "umbriel" then
     return
 end
 
+local usage = require("./usage.luau")
+local workspaces, windows, layers
+local shown
+local identities = {}
+local live
+local tracking = noctalia.getConfig("track_usage")
+
+-- Only the service owns the file. Disposable layers send requests via plugin state.
+local dir = noctalia.pluginDataDir()
+local path = dir and dir .. "/profile.json"
+local raw = path and noctalia.readFile(path)
+local profile = usage.restore(raw and noctalia.json.decode(raw))
+noctalia.state.set("profile", profile)
+
+local function save()
+    local data = noctalia.json.encode(profile)
+    local saved = path and data and noctalia.writeFile(path, data)
+    noctalia.state.set("profile", profile)
+    if not saved then
+        noctalia.notifyError("Application dashboard", "Could not save pins and usage statistics")
+    end
+end
+
+noctalia.state.watch("togglePin", function(id)
+    local index = table.find(profile.pins, id)
+    if index then
+        table.remove(profile.pins, index)
+    else
+        table.insert(profile.pins, id)
+    end
+    save()
+end)
+
+noctalia.state.watch("resetUsage", function()
+    profile.stats = {}
+    save()
+end)
+
+local function observeWindows()
+    if not tracking or not windows then return end
+    local changed
+    live, changed = usage.observe(live, windows, identities, profile.stats, noctalia.nowMs())
+    if changed then save() end
+end
+
 -- The layer is recreated on each workspace change; keep one catalog per service run.
 local function catalogError(reason)
     noctalia.log("Application catalog failed: " .. reason)
@@ -18,12 +63,11 @@ local started = noctalia.runAsync({ "/usr/bin/python3", noctalia.pluginDir() .. 
         catalogError(err or "invalid catalog")
         return
     end
+    identities = usage.identities(apps)
+    observeWindows() -- Resolve new windows that arrived while the catalog loaded.
     noctalia.state.set("catalog", { apps = apps })
 end)
 if not started then catalogError("could not start apps.py") end
-
-local workspaces, windows, layers
-local shown
 
 local function target()
     if not workspaces or not windows or not layers then return nil end
@@ -62,13 +106,25 @@ local function reconcile()
     end
 end
 
+function onConfigChanged()
+    local enabled = noctalia.getConfig("track_usage")
+    if enabled ~= tracking then
+        tracking, live = enabled, nil
+        observeWindows()
+    end
+    -- Noctalia replaces the layer definition on settings changes, but keeps this service.
+    shown = nil
+    reconcile()
+end
+
 noctalia.compositor.subscribe({ events = { "workspaces", "windows", "layers" } }, function(event, data)
     if event == "reset" then
-        workspaces, windows, layers = nil, nil, nil
+        workspaces, windows, layers, live = nil, nil, nil, nil
     elseif event == "workspaces" then
         workspaces = data
     elseif event == "windows" then
         windows = data
+        observeWindows()
     elseif event == "layers" then
         layers = data
     else

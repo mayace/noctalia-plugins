@@ -22,6 +22,7 @@ def catalog():
         entries[desktop_id] = {
             "id": desktop_id,
             "name": app.get_display_name(),
+            "wmClass": app.get_startup_wm_class() or "",
             "icon": icon_name or desktop_id.removesuffix(".desktop"),
         }
     return sorted(entries.values(), key=lambda app: (app["name"].casefold(), app["id"]))

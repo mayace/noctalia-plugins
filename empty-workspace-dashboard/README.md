@@ -10,30 +10,28 @@ A keyboard-first application launcher for Umbriel. The dashboard appears on the 
 
 ## Install or update
 
-From the repository root, with the patched `noctalia` on your `PATH`:
+From the repository root, run this as your desktop user while Noctalia is running:
 
 ```sh
-/usr/bin/python3 empty-workspace-dashboard/apps.py list
-noctalia plugins lint empty-workspace-dashboard
+./empty-workspace-dashboard/install.sh
 ```
 
-The first command should print a JSON list of visible desktop applications. If updating an enabled prototype, disable it before copying the new files.
+The installer checks application discovery and lint before changing the installation. It backs up existing plugin files under `${XDG_STATE_HOME:-$HOME/.local/state}/empty-workspace-dashboard/backups/`, updates the plugin, reloads Noctalia and verifies that the plugin is enabled. Settings, pins and usage statistics are stored separately and are not overwritten.
+
+The script uses `fuser` when available to find the Noctalia binary serving the current display. Otherwise it falls back to `noctalia` on `PATH`. To specify a patched build explicitly:
 
 ```sh
-dest="${XDG_DATA_HOME:-$HOME/.local/share}/noctalia/plugins/empty-workspace-dashboard"
-mkdir -p "$dest"
-cp empty-workspace-dashboard/{plugin.toml,service.luau,dashboard.luau,apps.py} "$dest/"
-noctalia msg config-reload
-noctalia msg plugins enable cesar/empty-workspace-dashboard
+NOCTALIA_BIN=/path/to/patched/noctalia ./empty-workspace-dashboard/install.sh
 ```
 
 ## Use
 
 Opening Noctalia’s desktop widget editor hides the dashboard so the editor toolbar can receive clicks. Closing the editor restores the dashboard only if the focused workspace is still empty.
 
-Switch to an empty workspace and type part of an application name. Without a query, applications are sorted alphabetically. Search uses Noctalia’s fuzzy matcher.
+Switch to an empty workspace. The dashboard shows **Pinned**, **Recently opened**, **Most opened**, then **All applications** in alphabetical order. Empty sections are omitted. Type part of an app name to replace these sections with one fuzzy search list, even when every section is hidden.
 
 - **Up / Down** select a result. **Enter** opens it.
+- **Ctrl+P** or the **Pin / Unpin** button toggles the app’s pin, including in search. Pins appear in the order you added them.
 - **Escape** clears the query and refocuses search.
 - Scroll to browse or click a row to launch it.
 
@@ -43,6 +41,20 @@ The service loads the catalog once on startup and shares it with new dashboard i
 noctalia msg plugins disable cesar/empty-workspace-dashboard
 noctalia msg plugins enable cesar/empty-workspace-dashboard
 ```
+
+## Appearance
+
+In **Noctalia Settings → Plugins → Empty Workspace Dashboard**, **Follow bar opacity** is on by default. The dashboard follows the first configured top bar’s background opacity, falling back to the default or first available bar. Turn it off to set **Background opacity (%)** from 0 to 100 (default 25%). Only the background changes; text, icons and selection stay opaque. This does not enable compositor blur.
+
+## Usage statistics and privacy
+
+Tracking is **off by default**. In **Noctalia Settings → Plugins → Empty Workspace Dashboard**, enable **Track application openings** to collect statistics. You can also show or hide each section and set separate limits for recent and most-opened apps (1–20, default 5). Hiding a section does not change collection.
+
+Each newly observed window counts once, including windows opened outside the dashboard on other workspaces. Existing windows at startup, reconnect or tracking enablement are ignored. Moving or focusing a window, opening a browser tab, and activating an existing instance do not count. The dashboard matches desktop IDs and `StartupWMClass` aliases, skipping unknown or ambiguous matches.
+
+Turning tracking off stops collection but keeps saved statistics. **Reset stats → Clear** in the dashboard removes counts and timestamps, not pins. The reset button appears only when statistics exist.
+
+The service stores ordered pins and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
 
 ## Known limitations
 
