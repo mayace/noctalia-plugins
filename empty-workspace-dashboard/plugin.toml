@@ -82,5 +82,5 @@ layer = "bottom"
 anchors = ["top", "bottom", "left", "right"]
 exclusive_zone = 0
 keyboard = "on_demand"
-capture_keys = ["Up", "Down", "Escape", "ctrl+p"]
+capture_keys = ["Up", "Down", "Escape", "ctrl+p", "ctrl+n", "ctrl+shift+p"]
 output = "focused"

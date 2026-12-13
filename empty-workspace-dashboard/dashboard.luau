@@ -217,10 +217,14 @@ local function header()
             noctalia.state.set("resetUsage", true)
         end }))
     elseif next(profile.stats) then
-        table.insert(controls, ui.button({ text = "Reset stats", variant = "ghost", controlSize = "sm", onClick = function()
-            confirming = true
-            render()
-        end }))
+        table.insert(controls, ui.button({
+            key = "reset", glyph = "history-off", variant = "ghost", controlSize = "sm",
+            tooltip = "Reset statistics",
+            onClick = function()
+                confirming = true
+                render()
+            end,
+        }))
     end
     local prefersDashboard = profile.layout == "dashboard"
     local tooltip = prefersDashboard and "Switch to compact layout" or "Switch to dashboard layout"
@@ -355,8 +359,8 @@ render = function()
         table.insert(content, list)
     end
     table.insert(content, ui.label({
-        text = failure or "↑ ↓ select · Enter opens · Ctrl+P pin · Esc clears",
-        color = failure and "error" or "on_surface_variant", maxLines = 1, maxWidth = 410,
+        text = failure or "↑ ↓ or Ctrl+P/N select · Enter opens · Ctrl+Shift+P pin · Esc clears",
+        color = failure and "error" or "on_surface_variant", fontSize = 13, maxLines = 1, maxWidth = 446,
     }))
     layer.render(ui.column({ flexGrow = 1, align = "center", justify = "center" }, {
         ui.column({
@@ -373,7 +377,7 @@ end
 
 function onKey(chord, pressed, repeated)
     if not pressed then return end
-    if chord == "ctrl+p" then
+    if chord == "ctrl+shift+p" then
         if not repeated then togglePin(matches[selected]) end
         return
     elseif chord == "Escape" then
@@ -383,7 +387,8 @@ function onKey(chord, pressed, repeated)
         searchId += 1 -- Recreate the uncontrolled input to clear and refocus it.
         filter()
     elseif #matches > 0 then
-        selected = math.clamp(selected + (chord == "Down" and 1 or -1), 1, #matches)
+        local forward = chord == "Down" or chord == "ctrl+n"
+        selected = math.clamp(selected + (forward and 1 or -1), 1, #matches)
         if selected > resultLimit then resultLimit += BATCH_SIZE end
     else
         return

@@ -35,8 +35,8 @@ Switch to an empty workspace. Use the **grid/list button** beside Settings to ch
 
 Both layouts omit hidden or empty sections. Search works even if every section is hidden. The layout preference applies across monitors and restarts. If an output has less than 856 × 616 logical pixels available after scaling and reserved bars, it uses compact mode without changing your preference.
 
-- **Up / Down** select a result. **Enter** opens it.
-- Press **Ctrl+P** or click the pin icon to pin or unpin an app, including in search. A filled pin means the app is pinned. Pins appear in the order you added them.
+- **Up** or **Ctrl+P** selects the previous result. **Down** or **Ctrl+N** selects the next. **Enter** opens it.
+- Press **Ctrl+Shift+P** or click the pin icon to pin or unpin an app, including in search. A filled pin means the app is pinned. Pins appear in the order you added them.
 - **Escape** clears the query and refocuses search.
 - Scroll to browse or click a row to launch it.
 
@@ -57,7 +57,7 @@ Tracking is **off by default**. In **Noctalia Settings → Plugins → Empty Wor
 
 Each newly observed window counts once, including windows opened outside the dashboard on other workspaces. Existing windows at startup, reconnect or tracking enablement are ignored. Moving or focusing a window, opening a browser tab, and activating an existing instance do not count. The dashboard matches desktop IDs and `StartupWMClass` aliases, skipping unknown or ambiguous matches.
 
-Turning tracking off stops collection but keeps saved statistics. **Reset stats → Clear** in the dashboard removes counts and timestamps, not pins or the layout preference. The reset button appears only when statistics exist.
+Turning tracking off stops collection but keeps saved statistics. Click the **Reset statistics** icon beside the layout toggle, then **Clear** to remove counts and timestamps without changing pins or the layout preference. The reset button appears only when statistics exist.
 
 The service stores the layout preference, ordered pins, and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
 
