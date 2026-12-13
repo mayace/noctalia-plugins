@@ -29,6 +29,8 @@ noctalia msg plugins enable cesar/empty-workspace-dashboard
 
 ## Use
 
+Opening Noctalia’s desktop widget editor hides the dashboard so the editor toolbar can receive clicks. Closing the editor restores the dashboard only if the focused workspace is still empty.
+
 Switch to an empty workspace and type part of an application name. Without a query, applications are sorted alphabetically. Search uses Noctalia’s fuzzy matcher.
 
 - **Up / Down** select a result. **Enter** opens it.

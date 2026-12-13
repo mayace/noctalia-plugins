@@ -22,11 +22,18 @@ local started = noctalia.runAsync({ "/usr/bin/python3", noctalia.pluginDir() .. 
 end)
 if not started then catalogError("could not start apps.py") end
 
-local workspaces, windows
+local workspaces, windows, layers
 local shown
 
 local function target()
-    if not workspaces or not windows then return nil end
+    if not workspaces or not windows or not layers then return nil end
+
+    -- Both surfaces use the bottom layer. Yield even when the editor lacks focus.
+    for _, surface in ipairs(layers) do
+        if surface.namespace == "noctalia-desktop-widgets-editor" and surface.mapped then
+            return nil
+        end
+    end
 
     for _, ws in ipairs(workspaces) do
         if ws.active and ws.focused and ws.output and ws.output ~= ""
@@ -55,13 +62,15 @@ local function reconcile()
     end
 end
 
-noctalia.compositor.subscribe({ events = { "workspaces", "windows" } }, function(event, data)
+noctalia.compositor.subscribe({ events = { "workspaces", "windows", "layers" } }, function(event, data)
     if event == "reset" then
-        workspaces, windows = nil, nil
+        workspaces, windows, layers = nil, nil, nil
     elseif event == "workspaces" then
         workspaces = data
     elseif event == "windows" then
         windows = data
+    elseif event == "layers" then
+        layers = data
     else
         return
     end
