@@ -1,8 +1,38 @@
 local usage = {}
 
+local choices = {
+    window_layout = { flat = true, workspace = true, columns = true, rows = true },
+    window_style = { auto = true, icons = true, compact = true, details = true },
+}
+
+function usage.setPreference(profile, key, value, default)
+    if not choices[key] or not choices[key][value] then return false end
+    profile[key] = value ~= default and { value = value, base = default } or nil
+    return true
+end
+
+function usage.preference(profile, key, default)
+    local override = profile[key]
+    return override and override.base == default and override.value or default
+end
+
 function usage.restore(saved)
     local profile = { pins = {}, stats = {}, layout = "compact", maximized = false }
+    profile.outputGrouping = {}
     if type(saved) ~= "table" then return profile end
+    for key in pairs(choices) do
+        local entry = saved[key]
+        if type(entry) == "table" and type(entry.base) == "string" then
+            usage.setPreference(profile, key, entry.value, entry.base)
+        end
+    end
+    if type(saved.outputGrouping) == "table" then
+        for output, enabled in pairs(saved.outputGrouping) do
+            if type(output) == "string" and type(enabled) == "boolean" then
+                profile.outputGrouping[output] = enabled
+            end
+        end
+    end
     profile.maximized = saved.maximized == true
     if saved.layout == "dashboard" then profile.layout = "dashboard" end
     local seen = {}
@@ -56,6 +86,7 @@ function usage.windowCards(windows, workspaces, identities)
         if not output or output == "" then output = (ws and ws.output) or "Other windows" end
         table.insert(cards, {
             id = window.id, app = identities[normalize(appId)] or nil,
+            appId = appId ~= "" and appId or nil,
             title = window.title ~= "" and window.title or nil,
             fallback = appId ~= "" and appId or "Untitled window",
             output = output, workspace = label and ws.id, workspaceLabel = label, index = ws and tonumber(ws.index),
@@ -63,6 +94,32 @@ function usage.windowCards(windows, workspaces, identities)
         })
     end
     return cards
+end
+
+-- Called separately for each output. Preserve first appearance and exact window IDs.
+function usage.applicationCards(cards, expanded)
+    local buckets, order, result = {}, {}, {}
+    for _, card in ipairs(cards) do
+        local key = card.app and ("desktop:" .. card.app) or (card.appId and ("id:" .. card.appId))
+        local bucket = key and buckets[key]
+        if not bucket then
+            bucket = { id = key, app = card.app, fallback = card.fallback, members = {} }
+            if key then buckets[key] = bucket end
+            table.insert(order, bucket)
+        end
+        table.insert(bucket.members, card)
+    end
+    for _, bucket in ipairs(order) do
+        if #bucket.members == 1 then
+            table.insert(result, bucket.members[1])
+        else
+            table.insert(result, bucket)
+            if expanded[bucket.id] then
+                for _, card in ipairs(bucket.members) do table.insert(result, card) end
+            end
+        end
+    end
+    return result
 end
 
 -- A single untitled group preserves the compositor's order in flat mode.

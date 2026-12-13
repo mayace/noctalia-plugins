@@ -50,6 +50,33 @@ options = [
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
+key = "group_applications"
+type = "bool"
+label_key = "settings.group_applications"
+default = false
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "show_window_counts"
+type = "bool"
+label_key = "settings.show_window_counts"
+default = true
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "window_style"
+type = "select"
+label_key = "settings.window_style"
+default = "auto"
+options = [
+    { value = "auto", label_key = "settings.style_auto" },
+    { value = "icons", label_key = "settings.style_icons" },
+    { value = "compact", label_key = "settings.style_compact" },
+    { value = "details", label_key = "settings.style_details" },
+]
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
 key = "group_windows"
 type = "bool"
 label_key = "settings.group_windows"

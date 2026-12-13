@@ -53,13 +53,52 @@ local function observeWindows()
     if changed then save() end
 end
 
+local function layoutDefault()
+    local layout = noctalia.getConfig("window_layout")
+    if layout == "auto" then return noctalia.getConfig("group_windows") and "workspace" or "flat" end
+    return layout
+end
+
+local function syncDefaults()
+    local changed = false
+    for key, default in pairs({ window_layout = layoutDefault(), window_style = noctalia.getConfig("window_style") }) do
+        if profile[key] and profile[key].base ~= default then
+            profile[key] = nil
+            changed = true
+        end
+    end
+    local grouping = noctalia.getConfig("group_applications")
+    for output, enabled in pairs(profile.outputGrouping) do
+        if enabled == grouping then
+            profile.outputGrouping[output] = nil
+            changed = true
+        end
+    end
+    if changed then save() end
+end
+syncDefaults()
+
 local function publishWindows()
     local enabled = noctalia.getConfig("show_windows") and profile.layout == "dashboard"
     local cards = enabled and windows and workspaces
         and usage.windowCards(windows, workspaces, identities) or {}
-    local layout = noctalia.getConfig("window_layout")
-    noctalia.state.set("openWindows", usage.windowGroups(cards, layout, noctalia.getConfig("group_windows")))
+    local layout = usage.preference(profile, "window_layout", layoutDefault())
+    noctalia.state.set("openWindows", usage.windowGroups(cards, layout))
 end
+
+noctalia.state.watch("overviewPreference", function(request)
+    local key, value = request.key, request.value
+    if key == "grouping" then
+        if type(request.output) ~= "string" or type(value) ~= "boolean" then return end
+        if value == noctalia.getConfig("group_applications") then value = nil end
+        profile.outputGrouping[request.output] = value
+    else
+        local default = key == "window_layout" and layoutDefault() or noctalia.getConfig("window_style")
+        if not usage.setPreference(profile, key, value, default) then return end
+        if key == "window_layout" then publishWindows() end
+    end
+    save()
+end)
 
 noctalia.state.watch("setLayout", function(layout)
     if layout ~= "compact" and layout ~= "dashboard" then return end
@@ -129,6 +168,7 @@ local function reconcile()
 end
 
 function onConfigChanged()
+    syncDefaults()
     local enabled = noctalia.getConfig("track_usage")
     if enabled ~= tracking then
         tracking, live = enabled, nil

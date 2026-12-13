@@ -35,12 +35,20 @@ Switch to an empty workspace. Use the **grid/list button** in the header to chan
 
 **Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus`. Scroll for more windows. Search still filters applications only. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
 
-Choose **Open window layout** in plugin settings. **Use previous grouping setting** honors the existing workspace toggle (Flat on new installs).
+Use the two sets of buttons in the **Open windows** header to switch layouts and styles. Hover for names. The highlighted buttons show your current choices. **Show window counts in headings** controls totals for the overview, monitors and workspaces; application groups retain their counts.
+
+Choose **Default open window layout** in plugin settings. **Use previous grouping setting** honors the existing workspace toggle (Flat on new installs).
 
 - **Flat** shows all windows in one grid.
 - **Workspace** groups windows under headings like **DP-1 · WS 2**, sorted numerically within each monitor.
 - **Output columns** gives each monitor with windows its own independently scrollable column. If the columns won't fit, the dashboard uses rows without changing your preference.
 - **Output rows** puts each monitor's windows under its own heading in one scrolling list.
+
+In **Output columns** or **Output rows**, click the stack button beside a monitor name to group just that monitor’s windows by application. Click a counted application to expand or collapse its windows, then select the window you want. Single windows open directly. The toggle is remembered by monitor connector across workspace switches and restarts. New connectors inherit the default. Enable **Group windows by application by default** to start grouped on all monitors.
+
+**Default open window style** works with all four layouts. **Layout default** keeps the original presentation. Choose **Icons only** for a dense grid with title and location tooltips, **Compact** for small icons and titles, or **Details** for larger icons and a second line with location or application information not already in the heading. This setting does not change the Compact launcher.
+
+Noctalia settings are read-only to plugins. Header buttons save overrides without changing the Settings screen. Selecting the configured default clears an override, as does changing that default in Settings. Expanding an application group is temporary.
 
 In Dashboard mode, click **Maximize** beside Settings to fill the same usable area as a maximized window, leaving reserved bars visible. Click **Restore** to return to the centered dashboard. The plugin remembers this choice across workspaces and restarts. Compact mode stays the same size.
 
@@ -70,7 +78,7 @@ Each newly observed window counts once, including windows opened outside the das
 
 Turning tracking off stops collection but keeps saved statistics. Click the **Reset statistics** icon beside the layout toggle, then **Clear** to remove counts and timestamps without changing pins or the layout preference. The reset button appears only when statistics exist.
 
-The service stores the layout and maximize preferences, ordered pins, and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
+The service stores layout, style, maximize and per-connector grouping preferences, ordered pins, and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
 
 ## Known limitations
 

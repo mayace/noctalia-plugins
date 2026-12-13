@@ -152,8 +152,9 @@ end
 
 -- The grid and both cards share the list's icon lookup budget and cache.
 local lookups, pendingIcons
-local function appIcon(app, color)
-    if app.iconPath == nil then
+local function appIcon(app, color, size)
+    size = size or 28
+    if app and app.iconPath == nil then
         if lookups < BATCH_SIZE then
             lookups += 1
             app.iconPath = noctalia.appIconPath(app.icon, 28) or false
@@ -161,8 +162,8 @@ local function appIcon(app, color)
             pendingIcons = true
         end
     end
-    return app.iconPath and ui.image({ path = app.iconPath, width = 28, height = 28, fit = "contain" })
-        or ui.glyph({ name = "apps", size = 24, color = color })
+    return app and app.iconPath and ui.image({ path = app.iconPath, width = size, height = size, fit = "contain" })
+        or ui.glyph({ name = "apps", size = math.min(size, 24), color = color })
 end
 
 local function resultRow(item, active)
@@ -349,68 +350,181 @@ local function focusWindow(id)
     end
 end
 
-local function appendWindowCards(rows, group, columns, width)
+local expanded = {}
+
+local function windowHeading(label, count)
+    if noctalia.getConfig("show_window_counts") then label = label .. " (" .. count .. ")" end
+    return heading(label)
+end
+
+local function windowStyle()
+    return usage.preference(profile, "window_style", noctalia.getConfig("window_style"))
+end
+
+local function overviewHeader()
+    local count = 0
+    for _, group in ipairs(openWindows) do count += #group.cards end
+    local controls = { windowHeading("Open windows", count), ui.spacer({ flexGrow = 1 }) }
+    local function option(key, current, value, glyph, tooltip)
+        table.insert(controls, ui.button({
+            key = key .. ":" .. value, glyph = glyph, tooltip = tooltip, controlSize = "sm",
+            variant = current == value and "primary" or "ghost",
+            onClick = function()
+                noctalia.state.set("overviewPreference", { key = key, value = value })
+            end,
+        }))
+    end
+    local layout = openWindows[1].layout or "flat"
+    option("window_layout", layout, "flat", "layout-grid", "Flat layout")
+    option("window_layout", layout, "workspace", "layout-list", "Group by workspace")
+    option("window_layout", layout, "columns", "layout-columns", "Output columns")
+    option("window_layout", layout, "rows", "layout-rows", "Output rows")
+    table.insert(controls, ui.spacer({ width = 12 }))
+    local style = windowStyle()
+    option("window_style", style, "auto", "wand", "Layout default style")
+    option("window_style", style, "icons", "apps", "Icons only")
+    option("window_style", style, "compact", "list", "Compact style")
+    option("window_style", style, "details", "list-details", "Details")
+    return ui.row({ align = "center", gap = 4 }, controls)
+end
+
+local function groupsApps(group)
+    if group.layout ~= "columns" and group.layout ~= "rows" then return false end
+    local enabled = profile.outputGrouping[group.label]
+    if enabled == nil then return noctalia.getConfig("group_applications") end
+    return enabled
+end
+
+local function outputHeader(group)
+    local enabled = groupsApps(group)
+    return ui.row({ height = 34, gap = 6, align = "center" }, {
+        windowHeading(group.label, #group.cards),
+        ui.button({
+            key = "group:" .. group.label, glyph = "stack", controlSize = "sm",
+            variant = enabled and "primary" or "ghost",
+            tooltip = enabled and "Show individual windows" or "Group by application",
+            onClick = function()
+                noctalia.state.set("overviewPreference", {
+                    key = "grouping", output = group.label, value = not enabled,
+                })
+            end,
+        }),
+    })
+end
+
+local function appendWindowCards(rows, group, columns, width, style, rowHeight)
+    local cards = group.cards
+    local states
+    if groupsApps(group) then
+        states = expanded[group.label] or {}
+        expanded[group.label] = states
+        cards = usage.applicationCards(cards, states)
+    end
+    if style == "icons" then
+        local cellWidth = states and 74 or 40
+        columns = math.max(1, math.floor((width + 6) / (cellWidth + 6)))
+        width = cellWidth
+    end
     local cells = {}
-    for index, window in ipairs(group.cards) do
+    for index, window in ipairs(cards) do
         local app = byId[window.app]
         local title = window.title or (app and app.name) or window.fallback
-        local caption = title
-        if group.label and group.layout ~= "workspace" and window.workspaceLabel then
-            caption = "WS " .. window.workspaceLabel .. " · " .. title
-        end
-        local text = { ui.label({ text = caption, maxLines = 1, maxWidth = width - 60, color = "on_surface" }) }
-        if not group.label then
-            table.insert(text, ui.label({
-                text = window.location, maxLines = 1, maxWidth = width - 60, fontSize = 12, color = "on_surface_variant",
-            }))
+        local content = { appIcon(app, "on_surface", style == "compact" and 20 or 28) }
+        local tooltip
+        if window.members then
+            local open = states[window.id]
+            local count = tostring(#window.members)
+            tooltip = (open and "Collapse " or "Expand ") .. title .. " (" .. count .. ")"
+            if style ~= "icons" then
+                table.insert(content, ui.label({ text = title, color = "on_surface", maxLines = 1, maxWidth = width - 130 }))
+                table.insert(content, ui.spacer({ flexGrow = 1 }))
+                table.insert(content, ui.glyph({ name = open and "chevron-down" or "chevron-right", size = 16, color = "primary" }))
+            end
+            table.insert(content, ui.label({ text = count, fontSize = 12, color = "primary" }))
+        elseif style ~= "icons" then
+            local caption, detail = title, nil
+            local workspace = window.workspaceLabel and ("WS " .. window.workspaceLabel)
+            if style == "auto" and group.label then
+                if group.layout ~= "workspace" and workspace then caption = workspace .. " · " .. title end
+            elseif style ~= "compact" then
+                if not group.label then
+                    detail = window.location
+                elseif group.layout ~= "workspace" and workspace then
+                    detail = workspace
+                else
+                    detail = (app and app.name) or window.fallback
+                    if detail == title then detail = nil end
+                end
+            end
+            local text = { ui.label({ text = caption, maxLines = 1, maxWidth = width - 60, color = "on_surface" }) }
+            if detail then
+                table.insert(text, ui.label({
+                    text = detail, maxLines = 1, maxWidth = width - 60, fontSize = 12, color = "on_surface_variant",
+                }))
+            end
+            table.insert(content, ui.column({ gap = 2 }, text))
         end
         table.insert(cells, ui.row({
-            key = window.id, width = width, height = group.label and 36 or 54, paddingH = 10, gap = 8, align = "center",
-            radius = 10, border = "on_surface/0.15", borderWidth = 1, tooltip = title,
-            onClick = function() focusWindow(window.id) end,
-        }, {
-            app and appIcon(app, "on_surface") or ui.glyph({ name = "apps", size = 24, color = "on_surface" }),
-            ui.column({ gap = 2 }, text),
-        }))
-        if #cells == columns or index == #group.cards then
-            table.insert(rows, ui.row({ gap = 6, height = group.label and 40 or 58 }, cells))
+            key = window.id, width = width, height = rowHeight - 4, gap = 8, align = "center",
+            paddingH = style == "icons" and 0 or 10, justify = style == "icons" and "center" or nil,
+            radius = 10, border = "on_surface/0.15", borderWidth = 1,
+            tooltip = tooltip or (title .. " · " .. window.location),
+            onClick = function()
+                if window.members then
+                    states[window.id] = not states[window.id]
+                    render()
+                else
+                    focusWindow(window.id)
+                end
+            end,
+        }, content))
+        if #cells == columns or index == #cards then
+            table.insert(rows, ui.row({ gap = 6, height = rowHeight }, cells))
             cells = {}
         end
     end
 end
 
-local function outputColumns(width)
+local function outputColumns(width, style, rowHeight)
     local columns, longest = {}, 0
     for _, group in ipairs(openWindows) do
         local rows = {}
-        appendWindowCards(rows, group, 1, width)
+        appendWindowCards(rows, group, 1, width, style, rowHeight)
         longest = math.max(longest, #rows)
         table.insert(columns, ui.column({ key = group.label, width = width }, {
-            ui.row({ height = 22, align = "center" }, { heading(group.label) }),
+            outputHeader(group),
             ui.scroll({ key = group.label, flexGrow = 1 }, rows),
         }))
     end
-    local visible = math.min(longest, dashboardHeight >= 720 and 3 or 1)
-    return ui.row({ key = "output-columns", height = 22 + visible * 40, gap = 6 }, columns)
+    local visible = math.min(longest, dashboardHeight >= 720 and math.floor(120 / rowHeight) or 1)
+    return ui.row({ key = "output-columns", height = 34 + visible * rowHeight, gap = 6 }, columns)
 end
 
 local function windowGrid()
     local rows = {}
     local available = dashboardWidth - 44 + 6
+    local grouped = openWindows[1].label ~= nil
+    local style = windowStyle()
+    local details = style == "details" or (style == "auto" and not grouped)
+    local rowHeight = details and 58 or 40
     local columns = math.floor(available / 250)
     if openWindows[1].layout == "columns" and #openWindows <= columns then
-        return outputColumns(math.floor(available / #openWindows) - 6)
+        return outputColumns(math.floor(available / #openWindows) - 6, style, rowHeight)
     end
-    local width = math.floor(available / columns) - 6
+    local width = style == "icons" and available - 6 or math.floor(available / columns) - 6
+    local byOutput = openWindows[1].layout == "rows" or openWindows[1].layout == "columns"
+    local headerHeight = byOutput and 34 or 22
     for _, group in ipairs(openWindows) do
-        if group.label then
-            table.insert(rows, ui.row({ height = 22, align = "center" }, { heading(group.label) }))
+        if byOutput then
+            table.insert(rows, outputHeader(group))
+        elseif group.label then
+            table.insert(rows, ui.row({ height = 22, align = "center" }, { windowHeading(group.label, #group.cards) }))
         end
-        appendWindowCards(rows, group, columns, width)
+        appendWindowCards(rows, group, columns, width, style, rowHeight)
     end
-    local grouped = openWindows[1].label ~= nil
-    local height = grouped and (#openWindows * 22 + (#rows - #openWindows) * 40) or #rows * 58
-    local limit = (dashboardHeight >= 720 and 2 or 1) * (grouped and 62 or 58)
+    local headings = grouped and #openWindows or 0
+    local height = headings * headerHeight + (#rows - headings) * rowHeight
+    local limit = (dashboardHeight >= 720 and 2 or 1) * (rowHeight + (grouped and headerHeight or 0))
     return ui.column({ key = "windows", height = math.min(height, limit) }, {
         ui.scroll({ flexGrow = 1 }, rows),
     })
@@ -444,7 +558,7 @@ render = function()
         table.insert(content, pinGrid())
     end
     if dashboard and #openWindows > 0 then
-        table.insert(content, heading("Open windows"))
+        table.insert(content, overviewHeader())
         table.insert(content, windowGrid())
     end
     local list = appList()

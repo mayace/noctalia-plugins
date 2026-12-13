@@ -98,4 +98,42 @@ for _, layout in ipairs({ "columns", "rows" }) do
     assert(#moved == 1 and #moved[1].cards == 5)
     windows[1].output = "DP-2"
 end
+-- Two aliases of one application share a bucket only on the same output.
+local running = {
+    { id = "x", output = "A", app_id = "Editor" },
+    { id = "y", output = "B", app_id = "Editor" },
+    { id = "z", output = "A", app_id = "editor.desktop" },
+    { id = "u", output = "A" }, { id = "v", output = "A" },
+}
+local function outputsForApps()
+    return usage.windowGroups(usage.windowCards(running, {}, ids), "columns")
+end
+local monitors = outputsForApps()
+local collapsed = usage.applicationCards(monitors[1].cards, {})
+assert(#collapsed == 3 and #collapsed[1].members == 2)
+assert(collapsed[2].id == "u" and collapsed[3].id == "v")
+local expanded = { [collapsed[1].id] = true }
+local visible = usage.applicationCards(monitors[1].cards, expanded)
+assert(#visible == 5 and visible[2].id == "x" and visible[3].id == "z")
+assert(usage.applicationCards(monitors[2].cards, {})[1].id == "y")
+running[3].output = "B"
+monitors = outputsForApps()
+assert(usage.applicationCards(monitors[1].cards, expanded)[1].id == "x")
+assert(#usage.applicationCards(monitors[2].cards, {})[1].members == 2)
+table.remove(running, 3)
+assert(usage.applicationCards(outputsForApps()[2].cards, {})[1].id == "y")
+local prefs = usage.restore({ layout = "dashboard" })
+assert(next(prefs.outputGrouping) == nil)
+assert(usage.preference(prefs, "window_layout", "workspace") == "workspace")
+assert(usage.setPreference(prefs, "window_layout", "columns", "workspace"))
+assert(usage.setPreference(prefs, "window_style", "icons", "auto"))
+prefs.outputGrouping = { ["DP-1"] = false, ["DP-2"] = true, invalid = "yes" }
+local restored = usage.restore(prefs)
+assert(restored.outputGrouping["DP-1"] == false and restored.outputGrouping["DP-2"] == true)
+assert(restored.outputGrouping.invalid == nil and restored.outputGrouping["DP-3"] == nil)
+assert(usage.preference(restored, "window_layout", "workspace") == "columns")
+assert(usage.preference(restored, "window_layout", "rows") == "rows")
+assert(usage.preference(restored, "window_style", "auto") == "icons")
+assert(not usage.setPreference(restored, "window_style", "invalid", "auto"))
+assert(usage.setPreference(restored, "window_style", "auto", "auto") and not restored.window_style)
 print("Usage tests passed")
