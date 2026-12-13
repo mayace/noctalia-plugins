@@ -188,6 +188,11 @@ local function header()
             render()
         end }))
     end
+    table.insert(controls, ui.button({
+        key = "settings", glyph = "settings", variant = "ghost", controlSize = "sm",
+        tooltip = "Dashboard settings",
+        onClick = function() noctalia.openSettings() end,
+    }))
     return ui.row({ align = "center", gap = 6 }, controls)
 end
 
