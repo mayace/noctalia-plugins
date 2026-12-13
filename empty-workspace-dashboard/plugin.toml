@@ -16,4 +16,5 @@ layer = "bottom"
 anchors = ["top", "bottom", "left", "right"]
 exclusive_zone = 0
 keyboard = "on_demand"
+capture_keys = ["Up", "Down", "Escape"]
 output = "focused"

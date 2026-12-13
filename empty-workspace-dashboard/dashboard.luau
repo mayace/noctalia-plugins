@@ -1,5 +1,8 @@
 local apps = { "Kitty", "Foot" }
 local query = ""
+local selected = 1
+local searchId = 0
+local matchCount = 0
 local failure
 local lastLaunch = 0
 local render
@@ -26,26 +29,28 @@ render = function()
         end
     end
 
+    matchCount = #matches
     local controls = {
         ui.label({ text = "Open a terminal", color = "on_surface", fontSize = 20 }),
         ui.input({
-            key = "search", focus = true, placeholder = "Search terminals…",
+            key = "search-" .. searchId, focus = true, placeholder = "Search terminals…",
             onChange = function(text)
                 query = text
+                selected = 1
                 failure = nil
                 render()
             end,
-            onSubmit = function() launch(matches[1]) end,
+            onSubmit = function() launch(matches[selected]) end,
         }),
     }
     for index, app in ipairs(matches) do
         table.insert(controls, ui.button({
-            key = app, text = app, variant = index == 1 and "primary" or "outline",
+            key = app, text = app, variant = index == selected and "primary" or "outline",
             onClick = function() launch(app) end,
         }))
     end
     table.insert(controls, ui.label({
-        text = failure or (#matches == 0 and "No matching terminal" or "Enter opens the first match"),
+        text = failure or (#matches == 0 and "No matching terminal" or "↑ ↓ select · Enter opens · Esc clears"),
         color = failure and "error" or "on_surface_variant",
     }))
 
@@ -55,6 +60,20 @@ render = function()
             fill = "surface/0.90", radius = 20,
         }, controls),
     }))
+end
+
+function onKey(chord, pressed, repeated)
+    if not pressed then return end
+    if chord == "Escape" then
+        if repeated then return end
+        query, failure, selected = "", nil, 1
+        searchId += 1
+    elseif matchCount > 0 then
+        selected = math.clamp(selected + (chord == "Down" and 1 or -1), 1, matchCount)
+    else
+        return
+    end
+    render()
 end
 
 render()
