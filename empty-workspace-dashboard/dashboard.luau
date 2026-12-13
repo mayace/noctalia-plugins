@@ -163,10 +163,11 @@ end
 
 local function resultRow(item, active)
     local app = item.app
+    local pinned = table.find(profile.pins, app.id) ~= nil
     local color = active and "on_primary" or "on_surface"
     local content = {
         appIcon(app, color),
-        ui.label({ text = app.name, color = color, maxLines = 1, maxWidth = item.detail and 190 or 260 }),
+        ui.label({ text = app.name, color = color, maxLines = 1, maxWidth = item.detail and 230 or 300 }),
     }
     if item.detail then
         table.insert(content, ui.spacer({ flexGrow = 1 }))
@@ -178,13 +179,15 @@ local function resultRow(item, active)
             fill = active and "primary" or "surface/0",
             onClick = function() launch(app) end,
         }, content),
-        ui.button({
-            text = table.find(profile.pins, app.id) and "Unpin" or "Pin",
-            width = 84, variant = "ghost", controlSize = "sm",
+        ui.row({
+            width = 40, height = 40, align = "center", justify = "center",
+            tooltip = pinned and "Unpin application" or "Pin application",
             onClick = function()
                 searchId += 1 -- Return keyboard focus to the query after a pointer action.
                 togglePin(item)
             end,
+        }, {
+            ui.glyph({ name = pinned and "pin-filled" or "pin", size = 18, color = pinned and "primary" or "on_surface_variant" }),
         }),
     })
 end

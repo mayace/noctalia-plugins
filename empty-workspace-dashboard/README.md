@@ -36,7 +36,7 @@ Switch to an empty workspace. Use the **grid/list button** beside Settings to ch
 Both layouts omit hidden or empty sections. Search works even if every section is hidden. The layout preference applies across monitors and restarts. If an output has less than 856 × 616 logical pixels available after scaling and reserved bars, it uses compact mode without changing your preference.
 
 - **Up / Down** select a result. **Enter** opens it.
-- **Ctrl+P** or the **Pin / Unpin** button toggles the app’s pin, including in search. Pins appear in the order you added them.
+- Press **Ctrl+P** or click the pin icon to pin or unpin an app, including in search. A filled pin means the app is pinned. Pins appear in the order you added them.
 - **Escape** clears the query and refocuses search.
 - Scroll to browse or click a row to launch it.
 
