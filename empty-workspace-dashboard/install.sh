@@ -22,14 +22,28 @@ if [[ -z $bin ]] && command -v fuser >/dev/null; then
     done
 fi
 bin=${bin:-noctalia}
-command -v "$bin" >/dev/null || fail 'Noctalia not found. Set NOCTALIA_BIN to the patched executable.'
+command -v "$bin" >/dev/null || fail 'Noctalia not found. Set NOCTALIA_BIN to the running executable.'
 [[ -x /usr/bin/python3 ]] || fail 'Missing /usr/bin/python3'
 /usr/bin/python3 apps.py list >/dev/null || fail 'Cannot load applications. Check Python, PyGObject and GIO.'
 for file in plugin.toml dashboard.luau service.luau usage.luau translations/en.json; do
     [[ -r $file ]] || fail "Missing $file"
 done
 printf 'Checking plugin with %s\n' "$bin"
-"$bin" plugins lint . || fail 'Lint failed. Layer capture_keys requires patched Noctalia.'
+manifest=plugin.toml
+if lint=$("$bin" plugins lint . 2>&1); then
+    printf '%s\n' "$lint"
+elif [[ $lint == *"layer entry 'dashboard': unknown key 'capture_keys'"* ]]; then
+    stage=$(mktemp -d)
+    trap 'rm -rf -- "$stage"' EXIT
+    manifest="$stage/plugin.toml"
+    grep -v '^capture_keys =' plugin.toml > "$manifest"
+    cp -r ./*.luau apps.py translations "$stage/"
+    "$bin" plugins lint "$stage" || fail 'Lint failed without capture_keys.'
+    printf 'Warning: Noctalia lacks capture_keys. Installing without dashboard shortcuts.\n' >&2
+else
+    printf '%s\n' "$lint" >&2
+    fail 'Plugin lint failed.'
+fi
 
 plugins=$("$bin" msg plugins list)
 if [[ -d $dest ]]; then
@@ -44,7 +58,7 @@ if grep -qE "^$id .* enabled( |$)" <<<"$plugins"; then
 fi
 
 install -d "$dest/translations"
-install -m 644 plugin.toml ./*.luau apps.py "$dest/"
+install -m 644 "$manifest" ./*.luau apps.py "$dest/"
 install -m 644 translations/*.json "$dest/translations/"
 "$bin" msg config-reload
 "$bin" msg plugins enable "$id"

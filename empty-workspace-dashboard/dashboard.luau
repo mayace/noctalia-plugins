@@ -493,6 +493,9 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
     end
 end
 
+-- Leave room for scroll container padding even when only one row is visible.
+local WINDOW_SCROLL_INSET = 8
+
 local function outputColumns(width, style, rowHeight)
     local columns, longest = {}, 0
     for _, group in ipairs(openWindows) do
@@ -505,7 +508,7 @@ local function outputColumns(width, style, rowHeight)
         }))
     end
     local visible = math.min(longest, dashboardHeight >= 720 and math.floor(120 / rowHeight) or 1)
-    return ui.row({ key = "output-columns", height = 34 + visible * rowHeight, gap = 6 }, columns)
+    return ui.row({ key = "output-columns", height = 34 + visible * rowHeight + WINDOW_SCROLL_INSET, gap = 6 }, columns)
 end
 
 local function windowGrid()
@@ -528,7 +531,7 @@ local function windowGrid()
     local headings = grouped and #openWindows or 0
     local height = headings * headerHeight + (#rows - headings) * rowHeight
     local limit = (dashboardHeight >= 720 and 2 or 1) * (rowHeight + (grouped and headerHeight or 0))
-    return ui.column({ key = "windows", height = math.min(height, limit) }, {
+    return ui.column({ key = "windows", height = math.min(height, limit) + WINDOW_SCROLL_INSET }, {
         ui.scroll({ flexGrow = 1 }, rows),
     })
 end

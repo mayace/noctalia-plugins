@@ -4,7 +4,7 @@ A keyboard-first application launcher for Umbriel. The dashboard appears on the 
 
 ## Requirements
 
-- Umbriel and a **patched Noctalia build** with layer `capture_keys` support (tested with commit `76cea7edb`). Stock Noctalia v5.7.0 does not support this feature, even though the manifest declares plugin API 54. Make sure the running shell uses the patched build.
+- Umbriel and Noctalia. Stock Noctalia v5.7.0 works without dashboard shortcuts. For those shortcuts, use a build with layer `capture_keys` support (tested with patched commit `76cea7edb`).
 - `/usr/bin/python3` with PyGObject and the `Gio` and `GioUnix` introspection bindings. On Arch Linux the packages are `python`, `python-gobject` and `glib2`.
 - A terminal emulator configured for GIO if you use `Terminal=true` applications.
 
@@ -17,6 +17,8 @@ From the repository root, run this as your desktop user while Noctalia is runnin
 ```
 
 The installer checks application discovery and lint before changing the installation. It backs up existing plugin files under `${XDG_STATE_HOME:-$HOME/.local/state}/empty-workspace-dashboard/backups/`, updates the plugin, reloads Noctalia and verifies that the plugin is enabled. Settings, pins and usage statistics are stored separately and are not overwritten.
+
+If Noctalia rejects `capture_keys`, the installer warns you and installs a validated copy of `plugin.toml` without that key. The source manifest stays unchanged. **Rerun the installer after switching Noctalia builds** to match shortcut support.
 
 The script uses `fuser` when available to find the Noctalia binary serving the current display. Otherwise it falls back to `noctalia` on `PATH`. To specify a patched build explicitly:
 
@@ -56,10 +58,13 @@ In Dashboard mode, click **Maximize** beside Settings to fill the same usable ar
 
 Both layouts omit hidden or empty sections. Search works even if every section is hidden. The layout preference applies across monitors and restarts. If an output has less than 856 × 616 logical pixels available after scaling and reserved bars, it uses compact mode without changing your preference.
 
-- **Up** or **Ctrl+P** selects the previous result. **Down** or **Ctrl+N** selects the next. **Enter** opens it.
-- Press **Ctrl+Shift+P** or click the pin icon to pin or unpin an app, including in search. A filled pin means the app is pinned. Pins appear in the order you added them.
+On all builds, type to search, press **Enter** to open the selected result, or scroll and click a row to launch it. Click the pin icon to pin or unpin an app, including in search. A filled pin means the app is pinned. Pins appear in the order you added them.
+
+With `capture_keys` support, these additional shortcuts are available:
+
+- **Up** or **Ctrl+P** selects the previous result. **Down** or **Ctrl+N** selects the next.
+- **Ctrl+Shift+P** pins or unpins the selected app.
 - **Escape** clears the query and refocuses search.
-- Scroll to browse or click a row to launch it.
 
 The service loads the catalog once on startup and shares it with new dashboard instances. GIO handles desktop entry visibility, user overrides and launching by desktop ID. After installing or removing applications, refresh the catalog by disabling and enabling the plugin. To leave it disabled, run only the first command:
 
