@@ -142,6 +142,8 @@ assert(next(prefs.outputGrouping) == nil)
 assert(usage.preference(prefs, "window_layout", "workspace") == "workspace")
 assert(usage.setPreference(prefs, "window_layout", "columns", "workspace"))
 assert(usage.setPreference(prefs, "window_style", "icons", "auto"))
+assert(usage.preference(prefs, "dashboard_style", "glass") == "glass")
+assert(usage.setPreference(prefs, "dashboard_style", "outline", "glass"))
 prefs.outputGrouping = { ["DP-1"] = false, ["DP-2"] = true, invalid = "yes" }
 local restored = usage.restore(prefs)
 assert(restored.outputGrouping["DP-1"] == false and restored.outputGrouping["DP-2"] == true)
@@ -149,6 +151,17 @@ assert(restored.outputGrouping.invalid == nil and restored.outputGrouping["DP-3"
 assert(usage.preference(restored, "window_layout", "workspace") == "columns")
 assert(usage.preference(restored, "window_layout", "rows") == "rows")
 assert(usage.preference(restored, "window_style", "auto") == "icons")
+assert(usage.preference(restored, "dashboard_style", "glass") == "outline")
+assert(not usage.setPreference(restored, "dashboard_style", "invalid", "glass"))
+assert(usage.setPreference(restored, "dashboard_style", "glass", "glass") and not restored.dashboard_style)
+for _, name in ipairs({ "minimal", "terminal" }) do
+    assert(usage.setPreference(restored, "dashboard_style", name, "glass"))
+    local reloaded = usage.restore(restored)
+    assert(usage.preference(reloaded, "dashboard_style", "glass") == name)
+    assert(usage.preference(reloaded, "dashboard_style", "outline") == "outline")
+end
+local invalidStyle = usage.restore({ dashboard_style = { value = "invalid", base = "glass" } })
+assert(usage.preference(invalidStyle, "dashboard_style", "glass") == "glass")
 assert(not usage.setPreference(restored, "window_style", "invalid", "auto"))
 assert(usage.setPreference(restored, "window_style", "auto", "auto") and not restored.window_style)
 local sameApp = usage.windowCards({

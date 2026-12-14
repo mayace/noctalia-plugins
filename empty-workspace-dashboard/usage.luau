@@ -1,6 +1,7 @@
 local usage = {}
 
 local choices = {
+    dashboard_style = { glass = true, outline = true, minimal = true, terminal = true },
     window_layout = { flat = true, workspace = true, columns = true, rows = true },
     window_style = { auto = true, icons = true, compact = true, details = true },
 }

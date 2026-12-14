@@ -7,6 +7,18 @@ description = "Search and launch installed applications on the focused empty Umb
 dependencies = ["python", "python-gobject", "glib2"]
 
 [[setting]]
+key = "dashboard_style"
+type = "select"
+label_key = "settings.dashboard_style"
+default = "glass"
+options = [
+    { value = "glass", label_key = "settings.dashboard_glass" },
+    { value = "outline", label_key = "settings.dashboard_outline" },
+    { value = "minimal", label_key = "settings.dashboard_minimal" },
+    { value = "terminal", label_key = "settings.dashboard_terminal" },
+]
+
+[[setting]]
 key = "follow_bar_opacity"
 type = "bool"
 label_key = "settings.follow_bar_opacity"

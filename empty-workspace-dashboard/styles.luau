@@ -1,0 +1,74 @@
+local styles = {}
+
+local glass = {
+    toolbar = "surface/0.35", card = "surface/0.18", border = "on_surface/0.10",
+    segment = "surface/0.30", keyFill = "on_surface/0.09", keyBorder = "on_surface/0.14",
+}
+local outline = {
+    toolbar = "surface/0", border = "on_surface/0.42", segment = "surface/0",
+    keyFill = "surface/0", keyBorder = "on_surface/0.35",
+}
+
+local minimal = {
+    toolbar = "surface/0", border = "surface/0", segment = "surface/0",
+    keyFill = "surface/0", keyBorder = "surface/0", rule = "on_surface/0.28",
+}
+local terminal = {
+    toolbar = "surface/0", border = "primary/0.85", segment = "surface/0",
+    keyFill = "surface/0", keyBorder = "primary/0.65", radius = 0,
+}
+
+styles.names = { "Glass", "Outline", "Minimal", "Terminal" }
+local byName = { glass = glass, outline = outline, minimal = minimal, terminal = terminal }
+
+function styles.get(name)
+    return byName[name] or glass
+end
+
+function styles.title(style, text)
+    if style == terminal then return "[ " .. string.upper(text) .. " ]" end
+    return text
+end
+
+-- Draw the top edge in pieces so the wallpaper shows through behind the title.
+function styles.rule(style)
+    if style ~= glass then
+        return ui.box({ height = 1, flexGrow = 1, fill = style.rule or style.border })
+    end
+    return ui.spacer({ flexGrow = 1 })
+end
+
+function styles.card(style, key, title, body, padding, width, grow)
+    if style == glass or style == minimal then
+        return ui.column({
+            key = key, width = width, flexGrow = grow, paddingH = padding, paddingV = 4, gap = 4,
+            radius = 12, fill = style.card, border = style.border, borderWidth = 1,
+        }, {
+            ui.column({ fill = style.toolbar, radius = 8, paddingH = 6, minHeight = 26, justify = "center" }, { title }),
+            body,
+        })
+    end
+
+    local function rail(grow)
+        return ui.box({ width = 1, flexGrow = grow, fill = style.border })
+    end
+    -- Equal halves keep each corner aligned with the rule for any button height.
+    local function corner(side)
+        return ui.column({ width = padding, align = side }, {
+            ui.spacer({ flexGrow = 1 }),
+            ui.box({ width = padding, height = 1, fill = style.border }),
+            rail(1),
+        })
+    end
+    return ui.column({ key = key, width = width, flexGrow = grow }, {
+        ui.row({ align = "stretch", minHeight = 26, gap = 6 }, {
+            corner("start"), ui.column({ flexGrow = 1, justify = "center" }, { title }), corner("end"),
+        }),
+        ui.row({ flexGrow = 1, align = "stretch", gap = padding - 1 }, {
+            rail(), ui.column({ flexGrow = 1, paddingV = 5 }, { body }), rail(),
+        }),
+        ui.box({ height = 1, fill = style.border }),
+    })
+end
+
+return styles

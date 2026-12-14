@@ -65,9 +65,16 @@ local function layoutDefault()
     return layout
 end
 
+local function preferenceDefaults()
+    return {
+        window_layout = layoutDefault(), window_style = noctalia.getConfig("window_style"),
+        dashboard_style = noctalia.getConfig("dashboard_style"),
+    }
+end
+
 local function syncDefaults()
     local changed = false
-    for key, default in pairs({ window_layout = layoutDefault(), window_style = noctalia.getConfig("window_style") }) do
+    for key, default in pairs(preferenceDefaults()) do
         if profile[key] and profile[key].base ~= default then
             profile[key] = nil
             changed = true
@@ -95,7 +102,7 @@ noctalia.state.watch("overviewPreference", function(request)
         local default = noctalia.getConfig("group_applications")
         if not usage.setGrouping(profile, default, request.scope, request.scopeId, value) then return end
     else
-        local default = key == "window_layout" and layoutDefault() or noctalia.getConfig("window_style")
+        local default = preferenceDefaults()[key]
         if not usage.setPreference(profile, key, value, default) then return end
         if key == "window_layout" then publishWindows() end
     end

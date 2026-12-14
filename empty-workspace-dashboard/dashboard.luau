@@ -1,6 +1,8 @@
 local usage = require("./usage.luau")
+local styles = require("./styles.luau")
+local styleName, dashboardStyle
 local profile = noctalia.state.get("profile") or usage.restore(nil)
-local confirming = false
+local confirming, choosingStyle = false, false
 local BATCH_SIZE = 8
 local resultLimit = BATCH_SIZE
 local pinRows = 3
@@ -240,9 +242,35 @@ local function scrolled(offset, maximum)
     end
 end
 
+local function toolbar(controls)
+    return ui.row({
+        key = "toolbar", align = "center", gap = 6, paddingH = 8, paddingV = 5,
+        radius = dashboardStyle.radius or 12, fill = dashboardStyle.toolbar, border = dashboardStyle.border, borderWidth = 1,
+    }, controls)
+end
+
 local function header(search)
     local controls = {}
     if search then table.insert(controls, search) end
+    if dashboard and choosingStyle then
+        for _, label in ipairs(styles.names) do
+            local name = string.lower(label)
+            table.insert(controls, ui.button({
+                key = "style-" .. name, text = label, controlSize = "sm",
+                variant = name == styleName and "primary" or "ghost",
+                onClick = function()
+                    choosingStyle = false
+                    searchId += 1
+                    if name == styleName then
+                        render()
+                    else
+                        noctalia.state.set("overviewPreference", { key = "dashboard_style", value = name })
+                    end
+                end,
+            }))
+        end
+        return toolbar(controls)
+    end
     if confirming or not search then
         table.insert(controls, ui.label({
             text = confirming and "Clear usage statistics?" or "Applications", color = "on_surface", fontSize = 18,
@@ -285,6 +313,15 @@ local function header(search)
     }))
     if dashboard then
         table.insert(controls, ui.button({
+            key = "dashboard-style", glyph = "palette", variant = "ghost", controlSize = "sm",
+            tooltip = "Choose dashboard style",
+            onClick = function()
+                confirming = false
+                choosingStyle = true
+                render()
+            end,
+        }))
+        table.insert(controls, ui.button({
             key = "maximize", glyph = profile.maximized and "minimize" or "maximize", variant = "ghost", controlSize = "sm",
             tooltip = profile.maximized and "Restore dashboard" or "Maximize dashboard",
             onClick = function()
@@ -299,20 +336,11 @@ local function header(search)
         onClick = function() noctalia.openSettings() end,
     }))
     if not dashboard then return ui.row({ align = "center", gap = 6 }, controls) end
-    return ui.row({
-        key = "toolbar", align = "center", gap = 6, paddingH = 8, paddingV = 5,
-        radius = 12, fill = "surface/0.35", border = "on_surface/0.10", borderWidth = 1,
-    }, controls)
+    return toolbar(controls)
 end
 
 local function sectionCard(key, title, body, width, grow)
-    return ui.column({
-        key = key, width = width, flexGrow = grow, paddingH = CARD_PAD, paddingV = 4, gap = 4,
-        radius = 12, fill = "surface/0.18", border = "on_surface/0.10", borderWidth = 1,
-    }, {
-        ui.column({ fill = "surface/0.35", radius = 8, paddingH = 6, minHeight = 26, justify = "center" }, { title }),
-        body,
-    })
+    return styles.card(dashboardStyle, key, title, body, CARD_PAD, width, grow)
 end
 
 local function searchInput()
@@ -343,7 +371,7 @@ local function appTile(app, key, icons, active)
     end
     return ui.column({
         key = key, width = width, height = icons and 44 or 64, align = "center", justify = "center", gap = 4,
-        radius = 10, fill = active and "primary" or "surface/0",
+        radius = dashboardStyle.radius or 10, fill = active and "primary" or "surface/0",
         tooltip = app.name, onHover = "onPinHover", onClick = function() launch(app) end,
     }, content)
 end
@@ -383,8 +411,8 @@ local function appList()
     if dashboard then
         local icons = profile.appIconsOnly
         top = ui.row({ align = "center", gap = 6 }, {
-            ui.label({ text = "All applications", color = "primary", fontSize = 13 }),
-            ui.spacer({ flexGrow = 1 }),
+            ui.label({ text = styles.title(dashboardStyle, "All applications"), color = "primary", fontSize = 13 }),
+            styles.rule(dashboardStyle),
             ui.button({ key = "app-style", glyph = icons and "list-details" or "apps", controlSize = "sm",
                 tooltip = icons and "Show icons with names" or "Show icons only", variant = "ghost",
                 onClick = function()
@@ -404,7 +432,11 @@ local function appList()
 end
 
 local function heading(title)
-    return ui.label({ text = title, color = "primary", fontSize = 13 })
+    return ui.label({ text = styles.title(dashboardStyle, title), color = "primary", fontSize = 13 })
+end
+
+local function sectionTitle(title)
+    return ui.row({ align = "center", gap = 6 }, { heading(title), styles.rule(dashboardStyle) })
 end
 
 local function noMatches()
@@ -492,7 +524,7 @@ local function overviewHeader()
     for _, group in ipairs(openWindows) do count += #group.cards end
     local controls = {}
     local function segment()
-        return ui.row({ align = "center", gap = 2, paddingH = 3, radius = 9, fill = "surface/0.30" }, controls)
+        return ui.row({ align = "center", gap = 2, paddingH = 3, radius = 9, fill = dashboardStyle.segment }, controls)
     end
     local function option(key, current, value, glyph, tooltip)
         table.insert(controls, ui.button({
@@ -516,7 +548,7 @@ local function overviewHeader()
     option("window_style", style, "compact", "list", "Compact style")
     option("window_style", style, "details", "list-details", "Details")
     return ui.row({ align = "center", gap = 8 }, {
-        windowHeading("Open windows", count), groupingButton({}), ui.spacer({ flexGrow = 1 }),
+        windowHeading("Open windows", count), groupingButton({}), styles.rule(dashboardStyle),
         layouts, segment(),
     })
 end
@@ -583,7 +615,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
         table.insert(cells, ui.row({
             key = window.id, width = width, height = rowHeight - 4, gap = 8, align = "center",
             paddingH = style == "icons" and 0 or 10, justify = style == "icons" and "center" or nil,
-            radius = 10, border = "on_surface/0.15", borderWidth = 1,
+            radius = dashboardStyle.radius or 10, border = "on_surface/0.15", borderWidth = 1,
             tooltip = tooltip or (title .. " · " .. window.location),
             onClick = function()
                 if window.members then
@@ -659,15 +691,15 @@ local function usageCard(title, apps, detail, width)
             pinButton(app, 30),
         }))
     end
-    return sectionCard(title, heading(title), ui.scroll({ flexGrow = 1 }, rows), width)
+    return sectionCard(title, sectionTitle(title), ui.scroll({ flexGrow = 1 }, rows), width)
 end
 
 local function shortcutFooter()
     local items = {}
     local function shortcut(keys, action)
         table.insert(items, ui.row({ align = "center", gap = 6 }, {
-            ui.row({ paddingH = 7, height = 22, align = "center", radius = 5,
-                fill = "on_surface/0.09", border = "on_surface/0.14", borderWidth = 1 }, {
+            ui.row({ paddingH = 7, height = 22, align = "center", radius = dashboardStyle.radius or 5,
+                fill = dashboardStyle.keyFill, border = dashboardStyle.keyBorder, borderWidth = 1 }, {
                 ui.label({ text = keys, fontSize = 12, color = "on_surface" }),
             }),
             ui.label({ text = action, fontSize = 12, color = "on_surface_variant" }),
@@ -684,15 +716,17 @@ local function shortcutFooter()
     end
     return ui.row({
         key = "shortcuts", height = 32, align = "center", justify = "center", gap = 16,
-        fill = "surface/0.35", radius = 12, border = "on_surface/0.10", borderWidth = 1,
+        fill = dashboardStyle.toolbar, radius = dashboardStyle.radius or 12, border = dashboardStyle.border, borderWidth = 1,
     }, items)
 end
 
 render = function()
     lookups, pendingIcons = 0, false
+    styleName = usage.preference(profile, "dashboard_style", noctalia.getConfig("dashboard_style"))
+    dashboardStyle = styles.get(styleName)
     local content = { header(dashboard and searchInput()) }
     if dashboard and #pins > 0 then
-        table.insert(content, sectionCard("pinned", heading("Pinned"), pinGrid()))
+        table.insert(content, sectionCard("pinned", sectionTitle("Pinned"), pinGrid()))
     end
     if dashboard and #allWindows > 0 then
         table.insert(content, sectionCard("overview", overviewHeader(), #openWindows > 0 and windowGrid() or noMatches()))
@@ -720,7 +754,7 @@ render = function()
         ui.column({
             width = dashboard and dashboardWidth or 490, height = dashboard and dashboardHeight or 500,
             padding = dashboard and OUTER_PAD or 22, gap = dashboard and (dashboardHeight >= 720 and 10 or 5) or 12,
-            fill = background, radius = dashboard and profile.maximized and 0 or 20,
+            fill = background, radius = dashboard and (profile.maximized and 0 or dashboardStyle.radius) or 20,
         }, content),
     }))
     layer.setNeedsFrameTick(pendingIcons)
@@ -737,6 +771,12 @@ function onKey(chord, pressed, repeated)
         return
     elseif chord == "Escape" then
         if repeated then return end
+        if choosingStyle then
+            choosingStyle = false
+            searchId += 1
+            render()
+            return
+        end
         confirming = false
         query = ""
         searchId += 1 -- Recreate the uncontrolled input to clear and refocus it.

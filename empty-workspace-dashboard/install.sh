@@ -25,7 +25,7 @@ bin=${bin:-noctalia}
 command -v "$bin" >/dev/null || fail 'Noctalia not found. Set NOCTALIA_BIN to the running executable.'
 [[ -x /usr/bin/python3 ]] || fail 'Missing /usr/bin/python3'
 /usr/bin/python3 apps.py list >/dev/null || fail 'Cannot load applications. Check Python, PyGObject and GIO.'
-for file in plugin.toml dashboard.luau service.luau usage.luau translations/en.json; do
+for file in plugin.toml dashboard.luau service.luau usage.luau styles.luau translations/en.json; do
     [[ -r $file ]] || fail "Missing $file"
 done
 printf 'Checking plugin with %s\n' "$bin"

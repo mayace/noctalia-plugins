@@ -81,6 +81,15 @@ noctalia msg plugins enable cesar/empty-workspace-dashboard
 
 ## Appearance
 
+Choose **Default dashboard style** in **Noctalia Settings → Plugins → Empty Workspace Dashboard**:
+
+- **Glass** (default) uses translucent cards, shaded headings and subtle borders.
+- **Outline** leaves card interiors transparent and puts titles and controls in the top border. The dashboard background still follows your opacity setting.
+- **Minimal** removes section backgrounds and borders, leaving thin separators beside each heading.
+- **Terminal** uses square accent-colored frames and bracketed uppercase headings.
+
+In Dashboard mode, click the **palette button** beside Maximize to see all four styles in the toolbar. Choose a style without clearing your search, or click the highlighted style to dismiss the chooser. The choice persists across restarts without changing Settings. Switching back to the configured default or changing the default in Settings clears the override. All styles use Noctalia's colors and leave Compact mode, window grouping and app icon preferences unchanged.
+
 In **Noctalia Settings → Plugins → Empty Workspace Dashboard**, **Follow bar opacity** is on by default. The dashboard follows the first configured top bar’s background opacity, falling back to the default or first available bar. Turn it off to set **Background opacity (%)** from 0 to 100 (default 25%). Only the background changes; text, icons and selection stay opaque. This does not enable compositor blur.
 
 ## Usage statistics and privacy

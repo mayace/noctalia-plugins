@@ -1,4 +1,9 @@
 {
+  "settings.dashboard_style": "Default dashboard style",
+  "settings.dashboard_glass": "Glass",
+  "settings.dashboard_outline": "Outline",
+  "settings.dashboard_minimal": "Minimal",
+  "settings.dashboard_terminal": "Terminal",
   "settings.follow_bar_opacity": "Follow bar opacity",
   "settings.background_opacity": "Background opacity (%)",
   "settings.track_usage": "Track application openings",
