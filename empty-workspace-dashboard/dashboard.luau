@@ -4,12 +4,13 @@ local confirming = false
 local BATCH_SIZE = 8
 local resultLimit = BATCH_SIZE
 local pinRows = 3
--- 446px list + 14px gap + 336px cards + 44px padding.
 local DASH_WIDTH, DASH_HEIGHT = 840, 600
 -- The patched host only exposes the connector during layer initialization.
 local outputName = layer.outputName()
 local areas = noctalia.state.get("areas") or {}
-local openWindows = noctalia.state.get("openWindows") or {}
+local allWindows = noctalia.state.get("openWindows") or {}
+local openWindows = allWindows
+local scores
 local dashboard = false
 local dashboardWidth, dashboardHeight = DASH_WIDTH, DASH_HEIGHT
 local pins, recent, frequent = {}, {}, {}
@@ -87,9 +88,26 @@ end
 local function lastOpened(entry) return relativeTime(entry.lastOpened) end
 local function openCount(entry) return entry.count .. "×" end
 
+local OUTER_PAD, CARD_PAD = 12, 10
+local function cardWidth()
+    return dashboardWidth - 2 * (OUTER_PAD + CARD_PAD)
+end
+
+local function gridColumns(icons)
+    return math.floor((cardWidth() + 4) / (icons and 68 or 98))
+end
+
+local function filterWindows()
+    openWindows = usage.filterWindows(allWindows, scores, function(text)
+        return noctalia.fuzzyScore(query, text)
+    end)
+end
+
 local function filter()
-    -- Keep enough rows to scroll even on tall maximized outputs.
-    resultLimit = dashboard and math.max(BATCH_SIZE * 2, math.ceil(dashboardHeight / 44)) or BATCH_SIZE
+    local icons = profile.appIconsOnly
+    resultLimit = dashboard and gridColumns(icons) * math.ceil(dashboardHeight / (icons and 44 or 64)) or BATCH_SIZE
+    scores = nil
+    if query == "" then openWindows = allWindows end
     selected = 1
     failure = nil
     matches = {}
@@ -105,7 +123,7 @@ local function filter()
     end
 
     local results = {}
-    local scores = {}
+    scores = {}
     for index, app in ipairs(apps) do
         local score = noctalia.fuzzyScore(query, app.name)
         if score then
@@ -118,6 +136,7 @@ local function filter()
         if left.score == right.score then return left.order < right.order end
         return left.score > right.score
     end)
+    if dashboard then filterWindows() end
     section("", results)
 end
 
@@ -156,15 +175,15 @@ function onPinHover(state, id)
     render()
 end
 
-local function pinButton(app, size, tile)
-    local pinned = tile or table.find(profile.pins, app.id) ~= nil
+local function pinButton(app, size, tile, active)
+    local pinned = table.find(profile.pins, app.id) ~= nil
     -- Only the innermost target gets hover events. Keep the corner target
     -- stable and let it report the same app ID as the surrounding tile.
     local props = {
         width = size, height = size, align = "center", justify = "center",
-        key = tile and app.id or nil, onHover = tile and "onPinHover" or nil,
+        key = tile, onHover = tile and "onPinHover" or nil,
     }
-    if tile and hoveredPin ~= app.id then return ui.row(props, {}) end
+    if tile and hoveredPin ~= tile then return ui.row(props, {}) end
     props.tooltip = pinned and "Unpin application" or "Pin application"
     props.onClick = function()
         searchId += 1 -- Return keyboard focus to the query after a pointer action.
@@ -172,7 +191,7 @@ local function pinButton(app, size, tile)
     end
     return ui.row(props, {
         ui.glyph({ name = pinned and "pin-filled" or "pin", size = tile and 15 or 18,
-            color = pinned and "primary" or "on_surface_variant" }),
+            color = active and "on_primary" or (pinned and "primary" or "on_surface_variant") }),
     })
 end
 
@@ -216,16 +235,20 @@ end
 -- Resolve icons in small batches to stay within the Luau callback budget.
 local function scrolled(offset, maximum)
     if resultLimit < #matches and tonumber(maximum) - tonumber(offset) < 60 then
-        resultLimit += BATCH_SIZE
+        resultLimit += dashboard and gridColumns(profile.appIconsOnly) * 2 or BATCH_SIZE
         render()
     end
 end
 
-local function header()
-    local controls = {
-        ui.label({ text = confirming and "Clear usage statistics?" or "Applications", color = "on_surface", fontSize = 18 }),
-        ui.spacer({ flexGrow = 1 }),
-    }
+local function header(search)
+    local controls = {}
+    if search then table.insert(controls, search) end
+    if confirming or not search then
+        table.insert(controls, ui.label({
+            text = confirming and "Clear usage statistics?" or "Applications", color = "on_surface", fontSize = 18,
+        }))
+    end
+    if not search then table.insert(controls, ui.spacer({ flexGrow = 1 })) end
     if confirming then
         table.insert(controls, ui.button({ text = "Cancel", controlSize = "sm", onClick = function()
             confirming = false
@@ -275,17 +298,74 @@ local function header()
         tooltip = "Dashboard settings",
         onClick = function() noctalia.openSettings() end,
     }))
-    return ui.row({ align = "center", gap = 6 }, controls)
+    if not dashboard then return ui.row({ align = "center", gap = 6 }, controls) end
+    return ui.row({
+        key = "toolbar", align = "center", gap = 6, paddingH = 8, paddingV = 5,
+        radius = 12, fill = "surface/0.35", border = "on_surface/0.10", borderWidth = 1,
+    }, controls)
+end
+
+local function sectionCard(key, title, body, width, grow)
+    return ui.column({
+        key = key, width = width, flexGrow = grow, paddingH = CARD_PAD, paddingV = 4, gap = 4,
+        radius = 12, fill = "surface/0.18", border = "on_surface/0.10", borderWidth = 1,
+    }, {
+        ui.column({ fill = "surface/0.35", radius = 8, paddingH = 6, minHeight = 26, justify = "center" }, { title }),
+        body,
+    })
+end
+
+local function searchInput()
+    return ui.input({
+        key = "search-" .. searchId, value = query, focus = true, flexGrow = dashboard and 1 or nil,
+        placeholder = dashboard and "Search applications and windows…" or "Search applications…",
+        onChange = function(text)
+            query = text
+            filter()
+            render()
+        end,
+        onSubmit = function()
+            if matches[selected] then launch(matches[selected].app) end
+        end,
+    })
+end
+
+local function appTile(app, key, icons, active)
+    local width, corner = icons and 64 or 94, icons and 18 or 26
+    local color = active and "on_primary" or "on_surface"
+    local content = {
+        ui.row({ width = width, align = "start", justify = "space_between" }, {
+            ui.spacer({ width = corner, flexGrow = 0 }), appIcon(app, color), pinButton(app, corner, key, active),
+        }),
+    }
+    if not icons then
+        table.insert(content, ui.label({ text = app.name, fontSize = 12, maxLines = 1, maxWidth = 90, color = color }))
+    end
+    return ui.column({
+        key = key, width = width, height = icons and 44 or 64, align = "center", justify = "center", gap = 4,
+        radius = 10, fill = active and "primary" or "surface/0",
+        tooltip = app.name, onHover = "onPinHover", onClick = function() launch(app) end,
+    }, content)
 end
 
 local function appList()
-    local rows = {}
-    for index = 1, math.min(resultLimit, #matches) do
+    local rows, cells = {}, {}
+    local limit = math.min(resultLimit, #matches)
+    local columns = gridColumns(profile.appIconsOnly)
+    for index = 1, limit do
         local item = matches[index]
-        if item.heading then
-            table.insert(rows, ui.label({ key = item.heading, text = item.heading, color = "primary", fontSize = 13 }))
+        if dashboard then
+            table.insert(cells, appTile(item.app, item.key, profile.appIconsOnly, index == selected))
+            if #cells == columns or index == limit then
+                table.insert(rows, ui.row({ gap = 4 }, cells))
+                cells = {}
+            end
+        else
+            if item.heading then
+                table.insert(rows, ui.label({ key = item.heading, text = item.heading, color = "primary", fontSize = 13 }))
+            end
+            table.insert(rows, resultRow(item, index == selected))
         end
-        table.insert(rows, resultRow(item, index == selected))
     end
     if #rows == 0 then
         local message = query == "" and "Type to search applications" or "No matching applications"
@@ -299,54 +379,57 @@ local function appList()
         table.insert(rows, ui.label({ text = message, color = "on_surface_variant" }))
     end
 
-    return ui.column({ key = "list", flexGrow = 1, gap = 12 }, {
-        ui.input({
-            key = "search-" .. searchId, value = query, focus = true, placeholder = "Search applications…",
-            onChange = function(text)
-                query = text
-                filter()
-                render()
-            end,
-            onSubmit = function()
-                if matches[selected] then launch(matches[selected].app) end
-            end,
-        }),
-        ui.scroll({
-            key = "results", flexGrow = 1, gap = 4, onScroll = scrolled,
-            revealKey = matches[selected] and matches[selected].key,
-        }, rows),
-    })
+    local top
+    if dashboard then
+        local icons = profile.appIconsOnly
+        top = ui.row({ align = "center", gap = 6 }, {
+            ui.label({ text = "All applications", color = "primary", fontSize = 13 }),
+            ui.spacer({ flexGrow = 1 }),
+            ui.button({ key = "app-style", glyph = icons and "list-details" or "apps", controlSize = "sm",
+                tooltip = icons and "Show icons with names" or "Show icons only", variant = "ghost",
+                onClick = function()
+                    searchId += 1
+                    noctalia.state.set("setAppIconsOnly", not icons)
+                end }),
+        })
+    else
+        top = searchInput()
+    end
+    local results = ui.scroll({
+        key = "results", flexGrow = 1, gap = 4, onScroll = scrolled,
+        revealKey = matches[selected] and matches[selected].key,
+    }, rows)
+    if dashboard then return sectionCard("list", top, results, nil, 1) end
+    return ui.column({ key = "list", flexGrow = 1, gap = 12 }, { top, results })
 end
 
 local function heading(title)
     return ui.label({ text = title, color = "primary", fontSize = 13 })
 end
 
+local function noMatches()
+    return ui.label({ text = "No matches", color = "on_surface_variant", fontSize = 13 })
+end
+
 local function pinGrid()
+    local apps = usage.filterApps(pins, scores)
+    if #apps == 0 then return noMatches() end
     local rows, cells = {}, {}
-    local columns = math.floor((dashboardWidth - 44 + 4) / (94 + 4))
+    local columns = gridColumns(false)
     local pinLimit = columns * pinRows
-    for index = 1, math.min(pinLimit, #pins) do
-        local app = pins[index]
-        table.insert(cells, ui.column({
-            key = app.id, width = 94, height = 64, align = "center", justify = "center", gap = 4,
-            tooltip = app.name, onHover = "onPinHover", onClick = function() launch(app) end,
-        }, {
-            ui.row({ width = 94, align = "start", justify = "space_between" }, {
-                ui.spacer({ width = 26, flexGrow = 0 }), appIcon(app, "on_surface"), pinButton(app, 26, true),
-            }),
-            ui.label({ text = app.name, fontSize = 12, maxLines = 1, maxWidth = 90, color = "on_surface" }),
-        }))
-        if #cells == columns or index == #pins then
+    for index = 1, math.min(pinLimit, #apps) do
+        local app = apps[index]
+        table.insert(cells, appTile(app, "pin:" .. app.id, false, false))
+        if #cells == columns or index == #apps then
             table.insert(rows, ui.row({ gap = 4 }, cells))
             cells = {}
         end
     end
-    return ui.column({ key = "pins", height = math.min(#rows, 2) * 64 }, {
+    return ui.column({ key = "pins", height = math.min(#rows, dashboardHeight >= 900 and 2 or 1) * 64 }, {
         ui.scroll({
             flexGrow = 1,
             onScroll = function(offset, maximum)
-                if pinLimit < #pins and tonumber(maximum) - tonumber(offset) < 60 then
+                if pinLimit < #apps and tonumber(maximum) - tonumber(offset) < 60 then
                     pinRows += 2
                     render()
                 end
@@ -407,7 +490,10 @@ end
 local function overviewHeader()
     local count = 0
     for _, group in ipairs(openWindows) do count += #group.cards end
-    local controls = { windowHeading("Open windows", count), groupingButton({}), ui.spacer({ flexGrow = 1 }) }
+    local controls = {}
+    local function segment()
+        return ui.row({ align = "center", gap = 2, paddingH = 3, radius = 9, fill = "surface/0.30" }, controls)
+    end
     local function option(key, current, value, glyph, tooltip)
         table.insert(controls, ui.button({
             key = key .. ":" .. value, glyph = glyph, tooltip = tooltip, controlSize = "sm",
@@ -417,18 +503,22 @@ local function overviewHeader()
             end,
         }))
     end
-    local layout = openWindows[1].layout or "flat"
+    local layout = allWindows[1].layout or "flat"
     option("window_layout", layout, "flat", "layout-grid", "Flat layout")
     option("window_layout", layout, "workspace", "layout-list", "Group by workspace")
     option("window_layout", layout, "columns", "layout-columns", "Output columns")
     option("window_layout", layout, "rows", "layout-rows", "Output rows")
-    table.insert(controls, ui.spacer({ width = 12 }))
+    local layouts = segment()
+    controls = {}
     local style = windowStyle()
     option("window_style", style, "auto", "wand", "Layout default style")
     option("window_style", style, "icons", "apps", "Icons only")
     option("window_style", style, "compact", "list", "Compact style")
     option("window_style", style, "details", "list-details", "Details")
-    return ui.row({ align = "center", gap = 4 }, controls)
+    return ui.row({ align = "center", gap = 8 }, {
+        windowHeading("Open windows", count), groupingButton({}), ui.spacer({ flexGrow = 1 }),
+        layouts, segment(),
+    })
 end
 
 local function groupHeader(group)
@@ -525,13 +615,13 @@ local function outputColumns(width, style, rowHeight)
             ui.scroll({ key = group.label, flexGrow = 1 }, rows),
         }))
     end
-    local visible = math.min(longest, dashboardHeight >= 720 and math.floor(120 / rowHeight) or 1)
+    local visible = math.min(longest, dashboardHeight >= 900 and math.floor(120 / rowHeight) or 1)
     return ui.row({ key = "output-columns", height = 34 + visible * rowHeight + WINDOW_SCROLL_INSET, gap = 6 }, columns)
 end
 
 local function windowGrid()
     local rows = {}
-    local available = dashboardWidth - 44 + 6
+    local available = cardWidth() + 6
     local grouped = openWindows[1].label ~= nil
     local style = windowStyle()
     local details = style == "details" or (style == "auto" and not grouped)
@@ -548,63 +638,89 @@ local function windowGrid()
     end
     local headings = grouped and #openWindows or 0
     local height = headings * headerHeight + (#rows - headings) * rowHeight
-    local limit = (dashboardHeight >= 720 and 2 or 1) * (rowHeight + (grouped and headerHeight or 0))
+    local limit = (dashboardHeight >= 900 and 2 or 1) * (rowHeight + (grouped and headerHeight or 0))
     return ui.column({ key = "windows", height = math.min(height, limit) + WINDOW_SCROLL_INSET }, {
         ui.scroll({ flexGrow = 1 }, rows),
     })
 end
 
-local function usageCard(title, apps, detail)
+local function usageCard(title, apps, detail, width)
+    apps = usage.filterApps(apps, scores)
     local rows = {}
+    if #apps == 0 then table.insert(rows, noMatches()) end
     for _, app in ipairs(apps) do
         table.insert(rows, ui.row({
             key = app.id, height = 36, align = "center", gap = 8, onClick = function() launch(app) end,
         }, {
             appIcon(app, "on_surface"),
-            ui.label({ text = app.name, maxLines = 1, maxWidth = 136, color = "on_surface" }),
+            ui.label({ text = app.name, maxLines = 1, maxWidth = width - 176, color = "on_surface" }),
             ui.spacer({ flexGrow = 1 }),
             ui.label({ text = detail(profile.stats[app.id]), fontSize = 12, color = "on_surface_variant" }),
             pinButton(app, 30),
         }))
     end
-    return ui.column({
-        key = title, flexGrow = 1, padding = 10, gap = 6, radius = 12,
-        border = "on_surface/0.15", borderWidth = 1,
-    }, {
-        heading(title), ui.scroll({ flexGrow = 1 }, rows),
-    })
+    return sectionCard(title, heading(title), ui.scroll({ flexGrow = 1 }, rows), width)
+end
+
+local function shortcutFooter()
+    local items = {}
+    local function shortcut(keys, action)
+        table.insert(items, ui.row({ align = "center", gap = 6 }, {
+            ui.row({ paddingH = 7, height = 22, align = "center", radius = 5,
+                fill = "on_surface/0.09", border = "on_surface/0.14", borderWidth = 1 }, {
+                ui.label({ text = keys, fontSize = 12, color = "on_surface" }),
+            }),
+            ui.label({ text = action, fontSize = 12, color = "on_surface_variant" }),
+        }))
+    end
+    if failure then
+        table.insert(items, ui.label({ text = failure, color = "error", fontSize = 13 }))
+    else
+        shortcut("↑ ↓", "Select")
+        shortcut("Ctrl+P/N", "Previous/next")
+        shortcut("Enter", "Open")
+        shortcut("Ctrl+Shift+P", "Pin")
+        shortcut("Esc", "Clear")
+    end
+    return ui.row({
+        key = "shortcuts", height = 32, align = "center", justify = "center", gap = 16,
+        fill = "surface/0.35", radius = 12, border = "on_surface/0.10", borderWidth = 1,
+    }, items)
 end
 
 render = function()
     lookups, pendingIcons = 0, false
-    local content = { header() }
+    local content = { header(dashboard and searchInput()) }
     if dashboard and #pins > 0 then
-        table.insert(content, heading("Pinned"))
-        table.insert(content, pinGrid())
+        table.insert(content, sectionCard("pinned", heading("Pinned"), pinGrid()))
     end
-    if dashboard and #openWindows > 0 then
-        table.insert(content, overviewHeader())
-        table.insert(content, windowGrid())
+    if dashboard and #allWindows > 0 then
+        table.insert(content, sectionCard("overview", overviewHeader(), #openWindows > 0 and windowGrid() or noMatches()))
     end
-    local list = appList()
     if dashboard and (#recent > 0 or #frequent > 0) then
         local cards = {}
-        if #recent > 0 then table.insert(cards, usageCard("Recently opened", recent, lastOpened)) end
-        if #frequent > 0 then table.insert(cards, usageCard("Most opened", frequent, openCount)) end
-        table.insert(content, ui.row({ key = "columns", flexGrow = 1, gap = 14 }, {
-            list, ui.column({ width = 336, gap = 12 }, cards),
-        }))
-    else
-        table.insert(content, list)
+        local width = dashboardWidth - 2 * OUTER_PAD
+        if #recent > 0 and #frequent > 0 then width = math.floor((width - 10) / 2) end
+        if #recent > 0 then table.insert(cards, usageCard("Recently opened", recent, lastOpened, width)) end
+        if #frequent > 0 then table.insert(cards, usageCard("Most opened", frequent, openCount, width)) end
+        -- Keep a full grid row accessible even with grouped windows on small outputs.
+        local visible = math.min(math.max(#recent, #frequent), math.clamp(math.floor((dashboardHeight - 500) / 100), 1, 5))
+        table.insert(content, ui.row({ key = "columns", height = 46 + 36 * visible, gap = 10 }, cards))
     end
-    table.insert(content, ui.label({
+    if not dashboard or noctalia.getConfig("show_all") or query ~= "" then
+        table.insert(content, appList())
+    else
+        table.insert(content, ui.spacer({ flexGrow = 1 }))
+    end
+    table.insert(content, dashboard and shortcutFooter() or ui.label({
         text = failure or "↑ ↓ or Ctrl+P/N select · Enter opens · Ctrl+Shift+P pin · Esc clears",
         color = failure and "error" or "on_surface_variant", fontSize = 13, maxLines = 1, maxWidth = 446,
     }))
     layer.render(ui.column({ flexGrow = 1, align = "center", justify = "center" }, {
         ui.column({
             width = dashboard and dashboardWidth or 490, height = dashboard and dashboardHeight or 500,
-            padding = 22, gap = 12, fill = background, radius = dashboard and profile.maximized and 0 or 20,
+            padding = dashboard and OUTER_PAD or 22, gap = dashboard and (dashboardHeight >= 720 and 10 or 5) or 12,
+            fill = background, radius = dashboard and profile.maximized and 0 or 20,
         }, content),
     }))
     layer.setNeedsFrameTick(pendingIcons)
@@ -661,8 +777,11 @@ function onConfigChanged()
 end
 
 noctalia.state.watch("openWindows", function(value)
-    openWindows = value
-    if dashboard then render() end
+    allWindows = value
+    if dashboard then
+        filterWindows()
+        render()
+    end
 end)
 
 noctalia.state.watch("profile", function(value)

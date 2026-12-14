@@ -36,6 +36,7 @@ function usage.restore(saved)
             end
         end
     end
+    profile.appIconsOnly = saved.appIconsOnly == true
     profile.maximized = saved.maximized == true
     if saved.layout == "dashboard" then profile.layout = "dashboard" end
     local seen = {}
@@ -97,6 +98,37 @@ function usage.windowCards(windows, workspaces, identities)
         })
     end
     return cards
+end
+
+-- Keep the original ordering and metadata; clearing search reuses the source lists.
+function usage.filterApps(apps, scores)
+    if not scores then return apps end
+    local result = {}
+    for _, app in ipairs(apps) do
+        if scores[app.id] then table.insert(result, app) end
+    end
+    return result
+end
+
+function usage.filterWindows(groups, scores, matchesText)
+    if not scores then return groups end
+    local result = {}
+    for _, group in ipairs(groups) do
+        local cards = {}
+        for _, card in ipairs(group.cards) do
+            if scores[card.app] or (card.title and matchesText(card.title))
+                or (not card.app and matchesText(card.fallback)) then
+                table.insert(cards, card)
+            end
+        end
+        if #cards > 0 then
+            local copy = {}
+            for k, v in pairs(group) do copy[k] = v end
+            copy.cards = cards
+            table.insert(result, copy)
+        end
+    end
+    return result
 end
 
 function usage.groupingEnabled(profile, default, scope, id)

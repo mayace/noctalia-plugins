@@ -33,11 +33,15 @@ Opening Noctalia’s desktop widget editor hides the dashboard so the editor too
 Switch to an empty workspace. Use the **grid/list button** in the header to change layouts without clearing your search. The selected app stays selected when it’s available in the new list.
 
 - **Compact** (default) shows Pinned, Recently opened, Most opened, then All applications in alphabetical order. Typing replaces these sections with one fuzzy search list.
-- **Dashboard** shows a scrollable grid of pins above the app list and separate Recently opened and Most opened cards on the right. Typing filters only the list. Click a pin or card entry, or use **Tab / Shift+Tab** and **Enter** to open it.
+- **Dashboard** puts search at the top, followed by Pinned, Open windows, side-by-side Recently opened and Most opened cards, and a full-width All applications grid. If only one usage card is available, it fills the row. Click an entry or use **Tab / Shift+Tab** and **Enter** to open it.
+
+Typing in Dashboard filters every visible section in place. Apps match by name, and windows also match by title. Pins and usage cards keep their order; All applications ranks matches by fuzzy score. Window groups and counts reflect matching windows only. A section with no matches keeps its heading. Clear the query to restore the unfiltered view.
+
+Use the button beside **All applications** to switch between **Icons with names** (default) and **Icons only**. The grid adapts to the available width and scrolls separately. Hover over a tile to see its full name and use the corner pin to pin or unpin it. The plugin remembers this choice independently of the Open windows style.
 
 In Dashboard mode, hover over a pinned app and click the filled pin in the top-right corner to unpin it. In **Recently opened** and **Most opened**, click the pin at the end of a row to pin or unpin the app without launching it.
 
-**Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus`. Scroll for more windows. Search still filters applications only. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
+**Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus`. Scroll for more windows. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
 
 Use the two sets of buttons in the **Open windows** header to switch layouts and styles. Hover for names. The highlighted buttons show your current choices. **Show window counts in headings** controls totals for the overview, monitors and workspaces; application groups retain their counts.
 
@@ -60,7 +64,7 @@ In Dashboard mode, click **Maximize** beside Settings to fill the same usable ar
 
 Both layouts omit hidden or empty sections. Search works even if every section is hidden. The layout preference applies across monitors and restarts. If an output has less than 856 × 616 logical pixels available after scaling and reserved bars, it uses compact mode without changing your preference.
 
-On all builds, type to search, press **Enter** to open the selected result, or scroll and click a row to launch it. Click the pin icon to pin or unpin an app, including in search. A filled pin means the app is pinned. Pins appear in the order you added them.
+On all builds, type to search, press **Enter** to open the selected result, or scroll and click an app to launch it. Click the pin icon to pin or unpin an app, including in search. A filled pin means the app is pinned. Pins appear in the order you added them.
 
 With `capture_keys` support, these additional shortcuts are available:
 

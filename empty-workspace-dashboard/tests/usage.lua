@@ -46,6 +46,12 @@ profile.maximized = true
 assert(usage.restore(profile).maximized == true)
 profile.layout = "dashboard"
 assert(usage.restore(profile).layout == "dashboard")
+assert(not usage.restore({ appIconsOnly = "true" }).appIconsOnly)
+assert(usage.restore({ appIconsOnly = true }).appIconsOnly)
+local scores = { [apps[1].id] = 1, [apps[3].id] = 10 }
+local filtered = usage.filterApps(apps, scores)
+assert(#filtered == 2 and filtered[1] == apps[1] and filtered[2] == apps[3])
+assert(usage.filterApps(apps, nil) == apps)
 local spaces = { { id = "a", name = "1" }, { id = "b", name = "2" } }
 local first = { id = "x", app_id = "Editor", title = "Document", workspace = "a", output = "DP-1" }
 local second = { id = "y", app_id = "Editor", workspace = "b", output = "DP-2" }
@@ -53,6 +59,15 @@ local ids = { editor = "editor.desktop" }
 local cards = usage.windowCards({ first, second }, spaces, ids)
 assert(#cards == 2 and cards[1].id == "x" and cards[2].id == "y")
 assert(cards[1].app == ids.editor and cards[1].title == "Document")
+local groups = usage.windowGroups(cards, "workspace")
+local function document(text) return text == "Document" end
+local filteredGroups = usage.filterWindows(groups, {}, document)
+assert(#filteredGroups == 1 and filteredGroups[1].scopeId == groups[1].scopeId)
+assert(filteredGroups[1].cards[1].id == first.id)
+assert(#usage.filterWindows(groups, { [ids.editor] = true }, document) == 2)
+assert(usage.filterWindows(groups, nil) == groups and #groups == 2)
+local flat = usage.windowGroups(cards, "flat")
+assert(#usage.filterWindows(flat, {}, document)[1].cards == 1 and #flat[1].cards == 2)
 assert(cards[2].title == nil and cards[2].fallback == "Editor")
 first.workspace, first.output = "b", "DP-2"
 cards = usage.windowCards({ first }, spaces, {})
