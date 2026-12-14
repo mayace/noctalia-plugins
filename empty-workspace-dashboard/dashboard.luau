@@ -146,8 +146,34 @@ local function launch(app)
     end
 end
 
-local function togglePin(item)
-    if item then noctalia.state.set("togglePin", item.app.id) end
+local function togglePin(app)
+    noctalia.state.set("togglePin", app.id)
+end
+
+local hoveredPin
+function onPinHover(state, id)
+    hoveredPin = state == "true" and id or nil
+    render()
+end
+
+local function pinButton(app, size, tile)
+    local pinned = tile or table.find(profile.pins, app.id) ~= nil
+    -- Only the innermost target gets hover events. Keep the corner target
+    -- stable and let it report the same app ID as the surrounding tile.
+    local props = {
+        width = size, height = size, align = "center", justify = "center",
+        key = tile and app.id or nil, onHover = tile and "onPinHover" or nil,
+    }
+    if tile and hoveredPin ~= app.id then return ui.row(props, {}) end
+    props.tooltip = pinned and "Unpin application" or "Pin application"
+    props.onClick = function()
+        searchId += 1 -- Return keyboard focus to the query after a pointer action.
+        togglePin(app)
+    end
+    return ui.row(props, {
+        ui.glyph({ name = pinned and "pin-filled" or "pin", size = tile and 15 or 18,
+            color = pinned and "primary" or "on_surface_variant" }),
+    })
 end
 
 -- The grid and both cards share the list's icon lookup budget and cache.
@@ -168,7 +194,6 @@ end
 
 local function resultRow(item, active)
     local app = item.app
-    local pinned = table.find(profile.pins, app.id) ~= nil
     local color = active and "on_primary" or "on_surface"
     local content = {
         appIcon(app, color),
@@ -184,16 +209,7 @@ local function resultRow(item, active)
             fill = active and "primary" or "surface/0",
             onClick = function() launch(app) end,
         }, content),
-        ui.row({
-            width = 40, height = 40, align = "center", justify = "center",
-            tooltip = pinned and "Unpin application" or "Pin application",
-            onClick = function()
-                searchId += 1 -- Return keyboard focus to the query after a pointer action.
-                togglePin(item)
-            end,
-        }, {
-            ui.glyph({ name = pinned and "pin-filled" or "pin", size = 18, color = pinned and "primary" or "on_surface_variant" }),
-        }),
+        pinButton(app, 40),
     })
 end
 
@@ -314,9 +330,11 @@ local function pinGrid()
         local app = pins[index]
         table.insert(cells, ui.column({
             key = app.id, width = 94, height = 64, align = "center", justify = "center", gap = 4,
-            tooltip = app.name, onClick = function() launch(app) end,
+            tooltip = app.name, onHover = "onPinHover", onClick = function() launch(app) end,
         }, {
-            appIcon(app, "on_surface"),
+            ui.row({ width = 94, align = "start", justify = "space_between" }, {
+                ui.spacer({ width = 26, flexGrow = 0 }), appIcon(app, "on_surface"), pinButton(app, 26, true),
+            }),
             ui.label({ text = app.name, fontSize = 12, maxLines = 1, maxWidth = 90, color = "on_surface" }),
         }))
         if #cells == columns or index == #pins then
@@ -543,9 +561,10 @@ local function usageCard(title, apps, detail)
             key = app.id, height = 36, align = "center", gap = 8, onClick = function() launch(app) end,
         }, {
             appIcon(app, "on_surface"),
-            ui.label({ text = app.name, maxLines = 1, maxWidth = 174, color = "on_surface" }),
+            ui.label({ text = app.name, maxLines = 1, maxWidth = 136, color = "on_surface" }),
             ui.spacer({ flexGrow = 1 }),
             ui.label({ text = detail(profile.stats[app.id]), fontSize = 12, color = "on_surface_variant" }),
+            pinButton(app, 30),
         }))
     end
     return ui.column({
@@ -598,7 +617,7 @@ end
 function onKey(chord, pressed, repeated)
     if not pressed then return end
     if chord == "ctrl+shift+p" then
-        if not repeated then togglePin(matches[selected]) end
+        if not repeated and matches[selected] then togglePin(matches[selected].app) end
         return
     elseif chord == "Escape" then
         if repeated then return end

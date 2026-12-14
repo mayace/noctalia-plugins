@@ -35,6 +35,8 @@ Switch to an empty workspace. Use the **grid/list button** in the header to chan
 - **Compact** (default) shows Pinned, Recently opened, Most opened, then All applications in alphabetical order. Typing replaces these sections with one fuzzy search list.
 - **Dashboard** shows a scrollable grid of pins above the app list and separate Recently opened and Most opened cards on the right. Typing filters only the list. Click a pin or card entry, or use **Tab / Shift+Tab** and **Enter** to open it.
 
+In Dashboard mode, hover over a pinned app and click the filled pin in the top-right corner to unpin it. In **Recently opened** and **Most opened**, click the pin at the end of a row to pin or unpin the app without launching it.
+
 **Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus`. Scroll for more windows. Search still filters applications only. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
 
 Use the two sets of buttons in the **Open windows** header to switch layouts and styles. Hover for names. The highlighted buttons show your current choices. **Show window counts in headings** controls totals for the overview, monitors and workspaces; application groups retain their counts.
