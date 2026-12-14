@@ -67,12 +67,9 @@ local function syncDefaults()
             changed = true
         end
     end
-    local grouping = noctalia.getConfig("group_applications")
-    for output, enabled in pairs(profile.outputGrouping) do
-        if enabled == grouping then
-            profile.outputGrouping[output] = nil
-            changed = true
-        end
+    if profile.globalGrouping == noctalia.getConfig("group_applications") then
+        profile.globalGrouping = nil
+        changed = true
     end
     if changed then save() end
 end
@@ -89,9 +86,8 @@ end
 noctalia.state.watch("overviewPreference", function(request)
     local key, value = request.key, request.value
     if key == "grouping" then
-        if type(request.output) ~= "string" or type(value) ~= "boolean" then return end
-        if value == noctalia.getConfig("group_applications") then value = nil end
-        profile.outputGrouping[request.output] = value
+        local default = noctalia.getConfig("group_applications")
+        if not usage.setGrouping(profile, default, request.scope, request.scopeId, value) then return end
     else
         local default = key == "window_layout" and layoutDefault() or noctalia.getConfig("window_style")
         if not usage.setPreference(profile, key, value, default) then return end

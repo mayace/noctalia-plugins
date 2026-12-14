@@ -361,10 +361,35 @@ local function windowStyle()
     return usage.preference(profile, "window_style", noctalia.getConfig("window_style"))
 end
 
+local function groupsApps(group)
+    return usage.groupingEnabled(profile, noctalia.getConfig("group_applications"), group.scope, group.scopeId)
+end
+
+local function groupingButton(group)
+    local enabled = groupsApps(group)
+    local function setGrouping(value)
+        noctalia.state.set("overviewPreference", {
+            key = "grouping", scope = group.scope, scopeId = group.scopeId, value = value,
+        })
+    end
+    local tooltip = enabled and "Show individual windows" or "Group by application"
+    if group.scope then
+        tooltip ..= " · Right-click to follow global setting"
+    else
+        tooltip ..= " · Global default"
+    end
+    return ui.button({
+        key = "group:" .. (group.scopeId or "global"), glyph = "stack", controlSize = "sm",
+        variant = enabled and "primary" or "ghost", tooltip = tooltip,
+        onClick = function() setGrouping(not enabled) end,
+        onRightClick = group.scope and function() setGrouping(groupsApps({})) end or nil,
+    })
+end
+
 local function overviewHeader()
     local count = 0
     for _, group in ipairs(openWindows) do count += #group.cards end
-    local controls = { windowHeading("Open windows", count), ui.spacer({ flexGrow = 1 }) }
+    local controls = { windowHeading("Open windows", count), groupingButton({}), ui.spacer({ flexGrow = 1 }) }
     local function option(key, current, value, glyph, tooltip)
         table.insert(controls, ui.button({
             key = key .. ":" .. value, glyph = glyph, tooltip = tooltip, controlSize = "sm",
@@ -388,27 +413,9 @@ local function overviewHeader()
     return ui.row({ align = "center", gap = 4 }, controls)
 end
 
-local function groupsApps(group)
-    if group.layout ~= "columns" and group.layout ~= "rows" then return false end
-    local enabled = profile.outputGrouping[group.label]
-    if enabled == nil then return noctalia.getConfig("group_applications") end
-    return enabled
-end
-
-local function outputHeader(group)
-    local enabled = groupsApps(group)
+local function groupHeader(group)
     return ui.row({ height = 34, gap = 6, align = "center" }, {
-        windowHeading(group.label, #group.cards),
-        ui.button({
-            key = "group:" .. group.label, glyph = "stack", controlSize = "sm",
-            variant = enabled and "primary" or "ghost",
-            tooltip = enabled and "Show individual windows" or "Group by application",
-            onClick = function()
-                noctalia.state.set("overviewPreference", {
-                    key = "grouping", output = group.label, value = not enabled,
-                })
-            end,
-        }),
+        windowHeading(group.label, #group.cards), groupingButton(group),
     })
 end
 
@@ -416,8 +423,9 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
     local cards = group.cards
     local states
     if groupsApps(group) then
-        states = expanded[group.label] or {}
-        expanded[group.label] = states
+        local key = (group.scope or "flat") .. ":" .. (group.scopeId or "")
+        states = expanded[key] or {}
+        expanded[key] = states
         cards = usage.applicationCards(cards, states)
     end
     if style == "icons" then
@@ -492,7 +500,7 @@ local function outputColumns(width, style, rowHeight)
         appendWindowCards(rows, group, 1, width, style, rowHeight)
         longest = math.max(longest, #rows)
         table.insert(columns, ui.column({ key = group.label, width = width }, {
-            outputHeader(group),
+            groupHeader(group),
             ui.scroll({ key = group.label, flexGrow = 1 }, rows),
         }))
     end
@@ -512,14 +520,9 @@ local function windowGrid()
         return outputColumns(math.floor(available / #openWindows) - 6, style, rowHeight)
     end
     local width = style == "icons" and available - 6 or math.floor(available / columns) - 6
-    local byOutput = openWindows[1].layout == "rows" or openWindows[1].layout == "columns"
-    local headerHeight = byOutput and 34 or 22
+    local headerHeight = 34
     for _, group in ipairs(openWindows) do
-        if byOutput then
-            table.insert(rows, outputHeader(group))
-        elseif group.label then
-            table.insert(rows, ui.row({ height = 22, align = "center" }, { windowHeading(group.label, #group.cards) }))
-        end
+        if group.label then table.insert(rows, groupHeader(group)) end
         appendWindowCards(rows, group, columns, width, style, rowHeight)
     end
     local headings = grouped and #openWindows or 0

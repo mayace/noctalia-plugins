@@ -136,4 +136,32 @@ assert(usage.preference(restored, "window_layout", "rows") == "rows")
 assert(usage.preference(restored, "window_style", "auto") == "icons")
 assert(not usage.setPreference(restored, "window_style", "invalid", "auto"))
 assert(usage.setPreference(restored, "window_style", "auto", "auto") and not restored.window_style)
+local sameApp = usage.windowCards({
+    { id = "1", app_id = "Editor", output = "A", workspace = "two" },
+    { id = "2", app_id = "Editor", output = "A", workspace = "two" },
+    { id = "3", app_id = "Editor", output = "B", workspace = "other" },
+}, workspaces, ids)
+local all = usage.windowGroups(sameApp, "flat")[1]
+assert(#usage.applicationCards(all.cards, {})[1].members == 3)
+local ws = usage.windowGroups(sameApp, "workspace")
+assert(#usage.applicationCards(ws[1].cards, {})[1].members == 2)
+assert(usage.applicationCards(ws[2].cards, {})[1].id == "3")
+local prefs5 = usage.restore({ outputGrouping = { A = true } })
+local function enabled(group)
+    return usage.groupingEnabled(prefs5, false, group.scope, group.scopeId)
+end
+assert(usage.setGrouping(prefs5, false, nil, nil, true))
+assert(enabled(all) and enabled(ws[1]) and enabled(ws[2]))
+assert(usage.setGrouping(prefs5, false, ws[1].scope, ws[1].scopeId, false))
+prefs5 = usage.restore(prefs5)
+assert(not enabled(ws[1]) and enabled(ws[2]) and enabled(all))
+assert(usage.setGrouping(prefs5, false, nil, nil, false))
+assert(not enabled(all) and not enabled(ws[2]))
+for _, layout in ipairs({ "columns", "rows" }) do
+    assert(enabled(usage.windowGroups(sameApp, layout)[1]))
+end
+assert(usage.setGrouping(prefs5, false, ws[1].scope, ws[1].scopeId, false))
+assert(next(prefs5.workspaceGrouping) == nil)
+assert(usage.setGrouping(prefs5, true, nil, nil, false))
+assert(usage.groupingEnabled(usage.restore(prefs5), true) == false)
 print("Usage tests passed")

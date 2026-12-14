@@ -18,7 +18,7 @@ end
 
 function usage.restore(saved)
     local profile = { pins = {}, stats = {}, layout = "compact", maximized = false }
-    profile.outputGrouping = {}
+    profile.outputGrouping, profile.workspaceGrouping = {}, {}
     if type(saved) ~= "table" then return profile end
     for key in pairs(choices) do
         local entry = saved[key]
@@ -26,10 +26,13 @@ function usage.restore(saved)
             usage.setPreference(profile, key, entry.value, entry.base)
         end
     end
-    if type(saved.outputGrouping) == "table" then
-        for output, enabled in pairs(saved.outputGrouping) do
-            if type(output) == "string" and type(enabled) == "boolean" then
-                profile.outputGrouping[output] = enabled
+    if type(saved.globalGrouping) == "boolean" then profile.globalGrouping = saved.globalGrouping end
+    for _, key in ipairs({ "outputGrouping", "workspaceGrouping" }) do
+        if type(saved[key]) == "table" then
+            for scope, enabled in pairs(saved[key]) do
+                if type(scope) == "string" and type(enabled) == "boolean" then
+                    profile[key][scope] = enabled
+                end
             end
         end
     end
@@ -96,7 +99,26 @@ function usage.windowCards(windows, workspaces, identities)
     return cards
 end
 
--- Called separately for each output. Preserve first appearance and exact window IDs.
+function usage.groupingEnabled(profile, default, scope, id)
+    if scope and profile[scope][id] ~= nil then return profile[scope][id] end
+    if profile.globalGrouping ~= nil then return profile.globalGrouping end
+    return default
+end
+
+function usage.setGrouping(profile, default, scope, id, enabled)
+    if type(enabled) ~= "boolean" then return false end
+    if not scope then
+        if enabled == default then enabled = nil end
+        profile.globalGrouping = enabled
+    else
+        if (scope ~= "workspaceGrouping" and scope ~= "outputGrouping") or type(id) ~= "string" then return false end
+        if enabled == usage.groupingEnabled(profile, default) then enabled = nil end
+        profile[scope][id] = enabled
+    end
+    return true
+end
+
+-- Each layout passes just the windows in its scope. Preserve exact window IDs.
 function usage.applicationCards(cards, expanded)
     local buckets, order, result = {}, {}, {}
     for _, card in ipairs(cards) do
@@ -136,7 +158,11 @@ function usage.windowGroups(cards, layout, legacyGrouped)
         local key = byWorkspace and card.workspace or ""
         local group = spaces[key]
         if not group then
-            group = { layout = layout, label = byWorkspace and card.location or card.output, cards = {} }
+            group = {
+                layout = layout, label = byWorkspace and card.location or card.output, cards = {},
+                scope = byWorkspace and "workspaceGrouping" or "outputGrouping",
+                scopeId = byWorkspace and (card.output .. ":" .. key) or card.output,
+            }
             spaces[key] = group
             table.insert(groups, group)
         end

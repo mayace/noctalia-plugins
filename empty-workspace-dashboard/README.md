@@ -44,7 +44,9 @@ Choose **Default open window layout** in plugin settings. **Use previous groupin
 - **Output columns** gives each monitor with windows its own independently scrollable column. If the columns won't fit, the dashboard uses rows without changing your preference.
 - **Output rows** puts each monitor's windows under its own heading in one scrolling list.
 
-In **Output columns** or **Output rows**, click the stack button beside a monitor name to group just that monitor’s windows by application. Click a counted application to expand or collapse its windows, then select the window you want. Single windows open directly. The toggle is remembered by monitor connector across workspace switches and restarts. New connectors inherit the default. Enable **Group windows by application by default** to start grouped on all monitors.
+Click the **stack button** beside **Open windows** to toggle application grouping in any layout and style. **Flat** groups across all monitors. **Workspace** groups within each workspace. **Output columns** and **Output rows** group within each monitor. Click an application with a count to expand or collapse it. Single windows activate directly.
+
+The stack button beside a workspace or monitor overrides the global choice for that section. **Right-click** it to follow the global choice again. Monitor overrides are shared between rows and columns. Workspace overrides are separate and keyed by connector and workspace ID. The plugin remembers these choices across layout changes and restarts. **Group windows by application by default** sets the initial global choice.
 
 **Default open window style** works with all four layouts. **Layout default** keeps the original presentation. Choose **Icons only** for a dense grid with title and location tooltips, **Compact** for small icons and titles, or **Details** for larger icons and a second line with location or application information not already in the heading. This setting does not change the Compact launcher.
 
@@ -78,7 +80,7 @@ Each newly observed window counts once, including windows opened outside the das
 
 Turning tracking off stops collection but keeps saved statistics. Click the **Reset statistics** icon beside the layout toggle, then **Clear** to remove counts and timestamps without changing pins or the layout preference. The reset button appears only when statistics exist.
 
-The service stores layout, style, maximize and per-connector grouping preferences, ordered pins, and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
+The service stores layout, style, maximize and global, monitor and workspace grouping preferences, ordered pins, and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
 
 ## Known limitations
 
