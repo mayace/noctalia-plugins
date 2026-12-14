@@ -376,6 +376,25 @@ local function appTile(app, key, icons, active)
     }, content)
 end
 
+local function heading(title)
+    return ui.label({ text = styles.title(dashboardStyle, title), color = "primary", fontSize = 13 })
+end
+
+local function sectionTitle(title, icons, request)
+    local controls = { heading(title), styles.rule(dashboardStyle) }
+    if request then
+        table.insert(controls, ui.button({
+            key = request, glyph = icons and "list-details" or "apps", controlSize = "sm",
+            tooltip = icons and "Show icons with names" or "Show icons only", variant = "ghost",
+            onClick = function()
+                searchId += 1
+                noctalia.state.set(request, not icons)
+            end,
+        }))
+    end
+    return ui.row({ align = "center", gap = 6 }, controls)
+end
+
 local function appList()
     local rows, cells = {}, {}
     local limit = math.min(resultLimit, #matches)
@@ -407,36 +426,13 @@ local function appList()
         table.insert(rows, ui.label({ text = message, color = "on_surface_variant" }))
     end
 
-    local top
-    if dashboard then
-        local icons = profile.appIconsOnly
-        top = ui.row({ align = "center", gap = 6 }, {
-            ui.label({ text = styles.title(dashboardStyle, "All applications"), color = "primary", fontSize = 13 }),
-            styles.rule(dashboardStyle),
-            ui.button({ key = "app-style", glyph = icons and "list-details" or "apps", controlSize = "sm",
-                tooltip = icons and "Show icons with names" or "Show icons only", variant = "ghost",
-                onClick = function()
-                    searchId += 1
-                    noctalia.state.set("setAppIconsOnly", not icons)
-                end }),
-        })
-    else
-        top = searchInput()
-    end
+    local top = dashboard and sectionTitle("All applications", profile.appIconsOnly, "setAppIconsOnly") or searchInput()
     local results = ui.scroll({
         key = "results", flexGrow = 1, gap = 4, onScroll = scrolled,
         revealKey = matches[selected] and matches[selected].key,
     }, rows)
     if dashboard then return sectionCard("list", top, results, nil, 1) end
     return ui.column({ key = "list", flexGrow = 1, gap = 12 }, { top, results })
-end
-
-local function heading(title)
-    return ui.label({ text = styles.title(dashboardStyle, title), color = "primary", fontSize = 13 })
-end
-
-local function sectionTitle(title)
-    return ui.row({ align = "center", gap = 6 }, { heading(title), styles.rule(dashboardStyle) })
 end
 
 local function noMatches()
@@ -447,17 +443,19 @@ local function pinGrid()
     local apps = usage.filterApps(pins, scores)
     if #apps == 0 then return noMatches() end
     local rows, cells = {}, {}
-    local columns = gridColumns(false)
+    local icons = profile.pinIconsOnly
+    local columns = gridColumns(icons)
     local pinLimit = columns * pinRows
     for index = 1, math.min(pinLimit, #apps) do
         local app = apps[index]
-        table.insert(cells, appTile(app, "pin:" .. app.id, false, false))
+        table.insert(cells, appTile(app, "pin:" .. app.id, icons, false))
         if #cells == columns or index == #apps then
             table.insert(rows, ui.row({ gap = 4 }, cells))
             cells = {}
         end
     end
-    return ui.column({ key = "pins", height = math.min(#rows, dashboardHeight >= 900 and 2 or 1) * 64 }, {
+    local visibleRows = math.min(#rows, dashboardHeight >= 900 and 2 or 1)
+    return ui.column({ key = "pins", height = visibleRows * (icons and 44 or 64) }, {
         ui.scroll({
             flexGrow = 1,
             onScroll = function(offset, maximum)
@@ -726,7 +724,8 @@ render = function()
     dashboardStyle = styles.get(styleName)
     local content = { header(dashboard and searchInput()) }
     if dashboard and #pins > 0 then
-        table.insert(content, sectionCard("pinned", sectionTitle("Pinned"), pinGrid()))
+        local title = sectionTitle("Pinned", profile.pinIconsOnly, "setPinIconsOnly")
+        table.insert(content, sectionCard("pinned", title, pinGrid()))
     end
     if dashboard and #allWindows > 0 then
         table.insert(content, sectionCard("overview", overviewHeader(), #openWindows > 0 and windowGrid() or noMatches()))

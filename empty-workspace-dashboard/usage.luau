@@ -38,6 +38,7 @@ function usage.restore(saved)
         end
     end
     profile.appIconsOnly = saved.appIconsOnly == true
+    profile.pinIconsOnly = saved.pinIconsOnly == true
     profile.maximized = saved.maximized == true
     if saved.layout == "dashboard" then profile.layout = "dashboard" end
     local seen = {}

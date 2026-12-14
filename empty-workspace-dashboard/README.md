@@ -37,7 +37,7 @@ Switch to an empty workspace. Use the **grid/list button** in the header to chan
 
 Typing in Dashboard filters every visible section in place. Apps match by name, and windows also match by title. Pins and usage cards keep their order; All applications ranks matches by fuzzy score. Window groups and counts reflect matching windows only. A section with no matches keeps its heading. Clear the query to restore the unfiltered view.
 
-Use the button beside **All applications** to switch between **Icons with names** (default) and **Icons only**. The grid adapts to the available width and scrolls separately. Hover over a tile to see its full name and use the corner pin to pin or unpin it. The plugin remembers this choice independently of the Open windows style.
+Use the button beside **Pinned** or **All applications** to switch that grid between **Icons with names** (default) and **Icons only**. Each grid adapts to the available width and scrolls separately. Hover over a tile to see its full name and use the corner pin to pin or unpin it. The plugin remembers each grid’s choice independently of the other grid and the Open windows style.
 
 In Dashboard mode, hover over a pinned app and click the filled pin in the top-right corner to unpin it. In **Recently opened** and **Most opened**, click the pin at the end of a row to pin or unpin the app without launching it.
 

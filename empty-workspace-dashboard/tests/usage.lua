@@ -47,7 +47,11 @@ assert(usage.restore(profile).maximized == true)
 profile.layout = "dashboard"
 assert(usage.restore(profile).layout == "dashboard")
 assert(not usage.restore({ appIconsOnly = "true" }).appIconsOnly)
-assert(usage.restore({ appIconsOnly = true }).appIconsOnly)
+local icons = usage.restore({ appIconsOnly = true })
+assert(icons.appIconsOnly and not icons.pinIconsOnly)
+icons = usage.restore({ pinIconsOnly = true })
+assert(icons.pinIconsOnly and not icons.appIconsOnly)
+assert(not usage.restore({ pinIconsOnly = "true" }).pinIconsOnly)
 local scores = { [apps[1].id] = 1, [apps[3].id] = 10 }
 local filtered = usage.filterApps(apps, scores)
 assert(#filtered == 2 and filtered[1] == apps[1] and filtered[2] == apps[3])

@@ -37,6 +37,12 @@ noctalia.state.watch("setAppIconsOnly", function(enabled)
     save()
 end)
 
+noctalia.state.watch("setPinIconsOnly", function(enabled)
+    if type(enabled) ~= "boolean" then return end
+    profile.pinIconsOnly = enabled
+    save()
+end)
+
 noctalia.state.watch("togglePin", function(id)
     local index = table.find(profile.pins, id)
     if index then
