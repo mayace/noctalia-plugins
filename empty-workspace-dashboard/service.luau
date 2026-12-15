@@ -168,13 +168,59 @@ local function target()
     return nil
 end
 
+-- The service outlives the layer, so it can discard late captures after a hide.
+local previewHelper = noctalia.pluginDir() .. "/previews.py"
+local wanted, currentBatch, capturing
+local function clearBatch(batch)
+    if batch then
+        noctalia.runAsync({ "/usr/bin/python3", previewHelper, "clear", batch }, function() end)
+    end
+end
+
+local function captureWanted()
+    if capturing or not wanted then return end
+    local request = wanted
+    capturing = true
+    local size = noctalia.getConfig("hover_previews") and noctalia.getConfig("hover_preview_size") or "small"
+    local started = noctalia.runAsync({ "/usr/bin/python3", previewHelper, "capture", size, table.unpack(request) }, function(result)
+        capturing = false
+        local data = result.exitCode == 0 and result.stdout ~= "" and noctalia.json.decode(result.stdout) or {}
+        if request ~= wanted then
+            clearBatch(data.batch)
+            captureWanted()
+        elseif data.batch then
+            currentBatch = data.batch
+            noctalia.state.set("previewPaths", data.paths)
+        end
+    end)
+    if not started then capturing = false end
+end
+
+local function setPreviews(request)
+    wanted = nil
+    if currentBatch then
+        noctalia.state.set("previewPaths", {})
+        clearBatch(currentBatch)
+        currentBatch = nil
+    end
+    if not shown or not request or not request.ids or #request.ids == 0 then return end
+    local style = usage.preference(profile, "window_style", noctalia.getConfig("window_style"))
+    if style ~= "preview" and not (noctalia.getConfig("hover_previews") and #request.ids == 1) then return end
+    wanted = request.ids
+    captureWanted()
+end
+noctalia.state.watch("previewRequest", setPreviews)
+
 local function reconcile()
     local nextWorkspace = target()
     if shown and nextWorkspace and shown.id == nextWorkspace.id
         and shown.output == nextWorkspace.output then return end
 
     -- Recreate the input on workspace changes, not on unrelated snapshots.
-    if shown then noctalia.layer.hide("dashboard") end
+    if shown then
+        setPreviews(nil)
+        noctalia.layer.hide("dashboard")
+    end
     shown = nextWorkspace
     if shown then
         noctalia.layer.configure("dashboard", { output = shown.output })
@@ -191,6 +237,7 @@ function onConfigChanged()
     end
     publishWindows()
     -- Noctalia replaces the layer definition on settings changes, but keeps this service.
+    setPreviews(nil)
     shown = nil
     reconcile()
 end

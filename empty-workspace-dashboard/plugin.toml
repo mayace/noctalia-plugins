@@ -48,6 +48,26 @@ label_key = "settings.show_windows"
 default = true
 
 [[setting]]
+key = "hover_previews"
+type = "bool"
+label_key = "settings.hover_previews"
+description_key = "settings.hover_previews_description"
+default = false
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "hover_preview_size"
+type = "select"
+label_key = "settings.hover_preview_size"
+default = "small"
+options = [
+    { value = "small", label_key = "settings.preview_small" },
+    { value = "medium", label_key = "settings.preview_medium" },
+    { value = "large", label_key = "settings.preview_large" },
+]
+visible_when = { key = "hover_previews", values = ["true"] }
+
+[[setting]]
 key = "window_layout"
 type = "select"
 label_key = "settings.window_layout"
@@ -85,6 +105,7 @@ options = [
     { value = "icons", label_key = "settings.style_icons" },
     { value = "compact", label_key = "settings.style_compact" },
     { value = "details", label_key = "settings.style_details" },
+    { value = "preview", label_key = "settings.style_preview" },
 ]
 visible_when = { key = "show_windows", values = ["true"] }
 

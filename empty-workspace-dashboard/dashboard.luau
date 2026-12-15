@@ -202,7 +202,8 @@ local lookups, pendingIcons
 local function appIcon(app, color, size)
     size = size or 28
     if app and app.iconPath == nil then
-        if lookups < BATCH_SIZE then
+        -- Leave CPU budget for catalog updates and asynchronous preview renders.
+        if lookups < 4 then
             lookups += 1
             app.iconPath = noctalia.appIconPath(app.icon, 28) or false
         else
@@ -562,6 +563,8 @@ local function groupingButton(group)
     })
 end
 
+local hoverEnabled = noctalia.getConfig("hover_previews")
+
 local function overviewHeader()
     local count = 0
     for _, group in ipairs(openWindows) do count += #group.cards end
@@ -594,11 +597,14 @@ local function overviewHeader()
     option("window_style", style, "icons", "apps", "Icons only · Flat labels each icon’s monitor")
     option("window_style", style, "compact", "list", "Show small icons and window titles")
     option("window_style", style, "details", "list-details", "Show titles with location or app details")
+    option("window_style", style, "preview", "photo", "Preview window snapshots with grim")
     local header = ui.row({ align = "center", gap = 8 }, {
         windowHeading("Open windows", count), groupingButton({}), styles.rule(dashboardStyle),
         layouts, segment(),
     })
     if not showingHelp then return header end
+    table.insert(help.window_layout, helpLine("photo", hoverEnabled and "Hover a window for a larger preview"
+        or "Enable hover previews in Settings", hoverEnabled))
     local guide = ui.column({ key = "window-guide", padding = 6, radius = 8, fill = dashboardStyle.segment }, {
         ui.row({ gap = 12 }, {
             ui.column({ flexGrow = 1 }, help.window_layout),
@@ -638,6 +644,63 @@ local function stickerIcon(icon, sticker)
             ui.label({ text = sticker.text, color = "#FFFFFF", fontSize = 9, fontWeight = "bold" }),
         }),
     })
+end
+
+local previewPaths, previewIds, requested = {}, {}, ""
+
+local hoverId, hoverDeadline, hoverCard
+
+function onWindowHover(state, id)
+    if state == "true" then
+        if hoverId == id then return end
+        local replacing = hoverId and not hoverDeadline
+        hoverId, hoverDeadline = id, noctalia.nowMs() + 300
+        if replacing then render() else layer.setNeedsFrameTick(true) end
+    elseif hoverId == id then
+        local pending = hoverDeadline ~= nil
+        hoverId, hoverDeadline = nil, nil
+        if pending then layer.setNeedsFrameTick(pendingIcons) else render() end
+    end
+end
+
+local hoverSizes = {
+    small = { width = 306, height = 164 },
+    medium = { width = 420, height = 236 },
+    large = { width = 560, height = 315 },
+}
+local hoverSize = hoverSizes[noctalia.getConfig("hover_preview_size")] or hoverSizes.small
+local hoverFooter = 52
+local windowGridHeight = 0
+
+local function hoverPanel(window, width, height)
+    local imageWidth, imageHeight = width - 14, height - 38
+    local path = previewPaths[window.id]
+    local app = byId[window.app]
+    return ui.column({
+        key = "hover-preview", width = width, height = height, padding = 6, gap = 4,
+        align = "center", fill = "surface", radius = 12, border = "primary", borderWidth = 1,
+    }, {
+        ui.row({ width = imageWidth, height = imageHeight, align = "center", justify = "center" }, {
+            path and ui.image({ path = path, width = imageWidth, height = imageHeight, fit = "contain" })
+                or appIcon(app, "on_surface", 40),
+        }),
+        ui.label({ text = (window.title or (app and app.name) or window.fallback) .. " · " .. window.location,
+            maxLines = 1, maxWidth = width - 16, fontSize = 12, color = "on_surface" }),
+    })
+end
+
+local function previewCard(window, title, icon, width)
+    if #previewIds < 12 and window.id and window.id ~= "" then table.insert(previewIds, window.id) end
+    local path = previewPaths[window.id]
+    return {
+        ui.row({ width = 102, height = 68, radius = 6, fill = dashboardStyle.segment, align = "center", justify = "center" }, {
+            path and ui.image({ path = path, width = 102, height = 68, fit = "contain" }) or icon,
+        }),
+        ui.column({ gap = 4 }, {
+            ui.label({ text = title, maxLines = 1, maxWidth = width - 136, color = "on_surface" }),
+            ui.label({ text = window.location, fontSize = 12, maxLines = 1, maxWidth = width - 136, color = "on_surface_variant" }),
+        }),
+    }
 end
 
 local function appendWindowCards(rows, group, columns, width, style, rowHeight)
@@ -684,6 +747,8 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
                 table.insert(content, ui.glyph({ name = open and "chevron-down" or "chevron-right", size = 16, color = "primary" }))
             end
             table.insert(content, ui.label({ text = count, fontSize = 12, color = "primary" }))
+        elseif style == "preview" then
+            content = previewCard(window, title, icon, width)
         elseif style ~= "icons" then
             local caption, detail = title, nil
             local workspace = window.workspaceLabel and ("WS " .. window.workspaceLabel)
@@ -707,8 +772,11 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
             end
             table.insert(content, ui.column({ gap = 2 }, text))
         end
+        local canHover = hoverEnabled and not window.members and window.id and window.id ~= ""
+        if canHover and hoverId == window.id then hoverCard = window end
         table.insert(cells, ui.row({
             key = window.id, width = width, height = rowHeight - 4, gap = 8, align = "center",
+            onHover = canHover and "onWindowHover" or nil,
             paddingH = style == "icons" and 0 or 10, justify = style == "icons" and "center" or nil,
             radius = dashboardStyle.radius or 10, border = "on_surface/0.15", borderWidth = 1,
             tooltip = tooltip or (title .. " · " .. window.location),
@@ -743,7 +811,8 @@ local function outputColumns(width, style, rowHeight)
         }))
     end
     local visible = math.min(longest, dashboardHeight >= 900 and math.floor(120 / rowHeight) or 1)
-    return ui.row({ key = "output-columns", height = 34 + visible * rowHeight + WINDOW_SCROLL_INSET, gap = 6 }, columns)
+    windowGridHeight = 34 + visible * rowHeight + WINDOW_SCROLL_INSET
+    return ui.row({ key = "output-columns", height = windowGridHeight, gap = 6 }, columns)
 end
 
 local function windowGrid()
@@ -752,7 +821,7 @@ local function windowGrid()
     local grouped = openWindows[1].label ~= nil
     local style = windowStyle()
     local details = style == "details" or (style == "auto" and not grouped)
-    local rowHeight = details and 58 or 40
+    local rowHeight = style == "preview" and 84 or (details and 58 or 40)
     local columns = math.floor(available / 250)
     if openWindows[1].layout == "columns" and #openWindows <= columns then
         return outputColumns(math.floor(available / #openWindows) - 6, style, rowHeight)
@@ -766,7 +835,8 @@ local function windowGrid()
     local headings = grouped and #openWindows or 0
     local height = headings * headerHeight + (#rows - headings) * rowHeight
     local limit = (dashboardHeight >= 900 and 2 or 1) * (rowHeight + (grouped and headerHeight or 0))
-    return ui.column({ key = "windows", height = math.min(height, limit) + WINDOW_SCROLL_INSET }, {
+    windowGridHeight = math.min(height, limit) + WINDOW_SCROLL_INSET
+    return ui.column({ key = "windows", height = windowGridHeight }, {
         ui.scroll({ flexGrow = 1 }, rows),
     })
 end
@@ -835,9 +905,20 @@ render = function()
         local body = showingHelp and gridGuide(profile.pinIconsOnly, "Click a favorite to launch it. Use the corner pin to remove it.") or pinGrid()
         table.insert(content, sectionCard("pinned", title, body))
     end
+    previewIds, hoverCard = {}, nil
     if dashboard and #allWindows > 0 then
         local title, guide = overviewHeader()
         table.insert(content, sectionCard("overview", title, guide or (#openWindows > 0 and windowGrid() or noMatches())))
+    end
+    -- Revalidate against the rendered cards after filtering, grouping or entering Help.
+    if not hoverCard then hoverId, hoverDeadline = nil, nil end
+    local showHover = hoverCard and not hoverDeadline
+    if showHover and windowStyle() ~= "preview" then previewIds = { hoverId } end
+    -- Only request snapshots for individual cards, never for collapsed groups or Help.
+    local signature = table.concat(previewIds, "\n")
+    if requested ~= signature then
+        requested = signature
+        noctalia.state.set("previewRequest", { ids = previewIds })
     end
     if dashboard and (#recent > 0 or #frequent > 0) then
         local cards = {}
@@ -858,18 +939,33 @@ render = function()
         text = failure or "↑ ↓ or Ctrl+P/N select · Enter opens · Ctrl+Shift+P pin · Esc clears",
         color = failure and "error" or "on_surface_variant", fontSize = 13, maxLines = 1, maxWidth = 446,
     }))
-    layer.render(ui.column({ flexGrow = 1, align = "center", justify = "center" }, {
-        ui.column({
-            width = dashboard and dashboardWidth or 490, height = dashboard and dashboardHeight or 500,
-            padding = dashboard and OUTER_PAD or 22, gap = dashboard and (dashboardHeight >= 720 and 10 or 5) or 12,
-            fill = background, radius = dashboard and (profile.maximized and 0 or dashboardStyle.radius) or 20,
-        }, content),
-    }))
-    layer.setNeedsFrameTick(pendingIcons)
+    local panel = ui.column({
+        width = dashboard and dashboardWidth or 490, height = dashboard and dashboardHeight or 500,
+        padding = dashboard and OUTER_PAD or 22, gap = dashboard and (dashboardHeight >= 720 and 10 or 5) or 12,
+        fill = background, radius = dashboard and (profile.maximized and 0 or dashboardStyle.radius) or 20,
+    }, content)
+    if dashboard and hoverEnabled then
+        -- Overlap the lower dashboard without moving the grid or replacing its hover targets.
+        local children = { panel }
+        -- Reserve the toolbar, section headings and up to two rows of pins.
+        local pinSpace = #pins == 0 and 0 or (dashboardHeight >= 900 and 194 or 130)
+        local available = dashboardHeight - hoverFooter - 130 - pinSpace - windowGridHeight
+        local height = math.min(hoverSize.height, math.max(hoverSizes.small.height, available))
+        local width = math.floor(hoverSize.width * height / hoverSize.height)
+        if showHover then table.insert(children, hoverPanel(hoverCard, width, height)) end
+        panel = ui.column({ height = dashboardHeight, gap = -(height + hoverFooter), align = "center" }, children)
+    end
+    layer.render(ui.column({ flexGrow = 1, align = "center", justify = "center" }, { panel }))
+    layer.setNeedsFrameTick(pendingIcons or hoverDeadline ~= nil)
 end
 
 function onFrameTick()
-    if pendingIcons then render() end
+    if hoverDeadline and noctalia.nowMs() >= hoverDeadline then
+        hoverDeadline = nil
+        render()
+    elseif pendingIcons then
+        render()
+    end
 end
 
 function onKey(chord, pressed, repeated)
@@ -930,6 +1026,11 @@ function onConfigChanged()
     background = backgroundFill()
     refresh()
 end
+
+noctalia.state.watch("previewPaths", function(value)
+    previewPaths = value or {}
+    if requested ~= "" then render() end
+end)
 
 noctalia.state.watch("openWindows", function(value)
     allWindows = value

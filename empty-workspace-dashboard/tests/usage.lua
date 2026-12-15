@@ -168,6 +168,8 @@ local invalidStyle = usage.restore({ dashboard_style = { value = "invalid", base
 assert(usage.preference(invalidStyle, "dashboard_style", "glass") == "glass")
 assert(not usage.setPreference(restored, "window_style", "invalid", "auto"))
 assert(usage.setPreference(restored, "window_style", "auto", "auto") and not restored.window_style)
+assert(usage.setPreference(restored, "window_style", "preview", "auto"))
+assert(usage.preference(usage.restore(restored), "window_style", "auto") == "preview")
 local sameApp = usage.windowCards({
     { id = "1", app_id = "Editor", output = "A", workspace = "two" },
     { id = "2", app_id = "Editor", output = "A", workspace = "two" },
