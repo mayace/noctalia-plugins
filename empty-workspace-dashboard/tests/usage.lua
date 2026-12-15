@@ -118,6 +118,17 @@ local snapshot = usage.windowCards(windows, workspaces, {})
 local flat = usage.windowGroups(snapshot, "flat")
 assert(#flat == 1 and not flat[1].label and flat[1].cards[1].id == "a")
 assert(#usage.windowGroups({}, "workspace") == 0)
+
+-- Window row limits apply after grouping, with the minimum taking precedence.
+local height = usage.windowGridHeight
+assert(height(0, 0, 2, 40, {}, 300) == 0)
+assert(height(0, 2, 2, 40, {}, 300) == 80)
+assert(height(1, 0, 2, 40, {}, 300) == 40)
+assert(height(5, 0, 2, 40, {}, 300) == 80)
+assert(height(5, 3, 1, 40, {}, 300) == 120)
+assert(height(5, 0, 2, 40, { [1] = 34, [3] = 34 }, 300) == 114)
+assert(height(5, 0, 2, 40, { 34, 34 }, 300) == 148)
+assert(height(5, 3, 4, 84, { 34, 34 }, 200) == 118)
 assert(#usage.windowGroups(snapshot, "auto", true) == #grouped)
 assert(#usage.windowGroups(snapshot, "auto", false) == 1)
 assert(#usage.windowGroups(snapshot, "flat", true) == 1)

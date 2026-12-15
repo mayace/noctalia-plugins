@@ -47,6 +47,8 @@ In Dashboard mode, hover over a pinned app and click the filled pin in the top-r
 
 **Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus`. Scroll for more windows. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
 
+In plugin settings, **Minimum visible window rows** (0–10, default **0**) and **Maximum visible window rows** (1–10, default **2**) control when scrolling starts. By default, the section hides when no windows are open, grows from one to two rows, then scrolls. A positive minimum reserves rows even when empty. Set both values to **2** to reserve two rows. If the minimum exceeds the maximum, the minimum wins. Headings don’t count as rows. Available space can limit how many rows fit.
+
 Use the two sets of buttons in the **Open windows** header to switch layouts and styles. Active choices are highlighted. **Show window counts in headings** controls totals for the overview, monitors and workspaces; application groups retain their counts.
 
 Choose **Default open window layout** in plugin settings. **Use previous grouping setting** honors the existing workspace toggle (Flat on new installs).
@@ -74,7 +76,7 @@ Noctalia settings are read-only to plugins. Header buttons save overrides withou
 
 In Dashboard mode, click **Maximize** beside Settings to fill the same usable area as a maximized window, leaving reserved bars visible. Click **Restore** to return to the centered dashboard. The plugin remembers this choice across workspaces and restarts. Compact mode stays the same size.
 
-Both layouts omit hidden or empty sections. Search works even if every section is hidden. The layout preference applies across monitors and restarts. If an output has less than 856 × 616 logical pixels available after scaling and reserved bars, it uses compact mode without changing your preference.
+Both layouts omit hidden or empty sections unless you reserve rows for Open windows. Search works even if every section is hidden. The layout preference applies across monitors and restarts. If an output has less than 856 × 616 logical pixels available after scaling and reserved bars, it uses compact mode without changing your preference.
 
 On all builds, type to search, press **Enter** to open the selected result, or scroll and click an app to launch it. Click the pin icon to pin or unpin an app, including in search. A filled pin means the app is pinned. Pins appear in the order you added them.
 

@@ -48,6 +48,26 @@ label_key = "settings.show_windows"
 default = true
 
 [[setting]]
+key = "window_min_rows"
+type = "int"
+label_key = "settings.window_min_rows"
+description_key = "settings.window_min_rows_description"
+default = 0
+min = 0
+max = 10
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "window_max_rows"
+type = "int"
+label_key = "settings.window_max_rows"
+description_key = "settings.window_max_rows_description"
+default = 2
+min = 1
+max = 10
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
 key = "hover_previews"
 type = "bool"
 label_key = "settings.hover_previews"

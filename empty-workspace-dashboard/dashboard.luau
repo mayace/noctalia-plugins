@@ -583,7 +583,14 @@ end
 
 local hoverEnabled = noctalia.getConfig("hover_previews")
 
-local function overviewHeader()
+local function windowLayout()
+    if allWindows[1] then return allWindows[1].layout or "flat" end
+    local default = noctalia.getConfig("window_layout")
+    if default == "auto" then default = noctalia.getConfig("group_windows") and "workspace" or "flat" end
+    return usage.preference(profile, "window_layout", default)
+end
+
+local function overviewHeader(layout)
     local count = 0
     for _, group in ipairs(openWindows) do count += #group.cards end
     local controls = {}
@@ -603,7 +610,6 @@ local function overviewHeader()
             end,
         }))
     end
-    local layout = allWindows[1].layout or "flat"
     option("window_layout", layout, "flat", "layout-grid", "Show all windows in one grid")
     option("window_layout", layout, "workspace", "layout-list", "Group by workspace")
     option("window_layout", layout, "columns", "layout-columns", "Show monitors side by side")
@@ -817,7 +823,7 @@ end
 -- Leave room for scroll container padding even when only one row is visible.
 local WINDOW_SCROLL_INSET = 8
 
-local function outputColumns(width, style, rowHeight)
+local function outputColumns(width, style, rowHeight, gridHeight)
     local columns, longest = {}, 0
     for _, group in ipairs(openWindows) do
         local rows = {}
@@ -828,32 +834,44 @@ local function outputColumns(width, style, rowHeight)
             ui.scroll({ key = group.label, flexGrow = 1 }, rows),
         }))
     end
-    local visible = math.min(longest, dashboardHeight >= 900 and math.floor(120 / rowHeight) or 1)
-    windowGridHeight = 34 + visible * rowHeight + WINDOW_SCROLL_INSET
+    windowGridHeight = gridHeight(longest, { 34 })
     return ui.row({ key = "output-columns", height = windowGridHeight, gap = 6 }, columns)
 end
 
-local function windowGrid()
+local function windowGrid(layout, minimum, budget)
     local rows = {}
     local available = cardWidth() + 6
-    local grouped = openWindows[1].label ~= nil
+    local grouped = layout ~= "flat"
     local style = windowStyle()
     local details = style == "details" or (style == "auto" and not grouped)
     local rowHeight = style == "preview" and 84 or (details and 58 or 40)
+    local maximum = noctalia.getConfig("window_max_rows")
+    local function gridHeight(count, headings)
+        return usage.windowGridHeight(count, minimum, maximum, rowHeight, headings,
+            budget - WINDOW_SCROLL_INSET) + WINDOW_SCROLL_INSET
+    end
+    if #openWindows == 0 then
+        if minimum == 0 then return noMatches() end
+        windowGridHeight = gridHeight(0, {})
+        local message = #allWindows > 0 and noMatches() or ui.label({ text = "No open windows", color = "on_surface_variant" })
+        return ui.column({ key = "empty-windows", height = windowGridHeight }, { message })
+    end
     local columns = math.floor(available / 250)
-    if openWindows[1].layout == "columns" and #openWindows <= columns then
-        return outputColumns(math.floor(available / #openWindows) - 6, style, rowHeight)
+    if layout == "columns" and #openWindows <= columns then
+        return outputColumns(math.floor(available / #openWindows) - 6, style, rowHeight, gridHeight)
     end
     local width = style == "icons" and available - 6 or math.floor(available / columns) - 6
-    local headerHeight = 34
+    local headings, cardRows = {}, 0
     for _, group in ipairs(openWindows) do
-        if group.label then table.insert(rows, groupHeader(group)) end
+        if group.label then
+            headings[cardRows + 1] = 34
+            table.insert(rows, groupHeader(group))
+        end
+        local before = #rows
         appendWindowCards(rows, group, columns, width, style, rowHeight)
+        cardRows += #rows - before
     end
-    local headings = grouped and #openWindows or 0
-    local height = headings * headerHeight + (#rows - headings) * rowHeight
-    local limit = (dashboardHeight >= 900 and 2 or 1) * (rowHeight + (grouped and headerHeight or 0))
-    windowGridHeight = math.min(height, limit) + WINDOW_SCROLL_INSET
+    windowGridHeight = gridHeight(cardRows, headings)
     return ui.column({ key = "windows", height = windowGridHeight }, {
         ui.scroll({ flexGrow = 1 }, rows),
     })
@@ -923,10 +941,26 @@ render = function()
         local body = showingHelp and gridGuide(profile.pinIconsOnly, "Click a favorite to launch it. Use the corner pin to remove it.") or pinGrid()
         table.insert(content, sectionCard("pinned", title, body))
     end
-    previewIds, hoverCard = {}, nil
-    if dashboard and #allWindows > 0 then
-        local title, guide = overviewHeader()
-        table.insert(content, sectionCard("overview", title, guide or (#openWindows > 0 and windowGrid() or noMatches())))
+    local usageRows = math.min(math.max(#recent, #frequent), math.clamp(math.floor((dashboardHeight - 500) / 100), 1, 5))
+    local usageHeight = usageRows > 0 and (46 + 36 * usageRows) or 0
+    local showApps = not dashboard or noctalia.getConfig("show_all") or query ~= ""
+    previewIds, hoverCard, windowGridHeight = {}, nil, 0
+    local minimum = noctalia.getConfig("window_min_rows")
+    local pinSpace = #pins == 0 and 0 or (dashboardHeight >= 900 and 194 or 130)
+    local hoverSpace = dashboardHeight - hoverFooter - 130 - pinSpace
+    if dashboard and noctalia.getConfig("show_windows") and (#allWindows > 0 or minimum > 0) then
+        -- Reserve toolbar, footer, overview heading, gaps and one full app row.
+        local gap = dashboardHeight >= 720 and 10 or 5
+        local budget = dashboardHeight - 160 - 3 * gap - (showApps and 110 or 0)
+        if usageHeight > 0 then budget -= usageHeight + gap end
+        if #pins > 0 then
+            local pinHeight = (dashboardHeight >= 900 and 2 or 1) * (profile.pinIconsOnly and 44 or 64)
+            budget -= 46 + pinHeight + gap
+        end
+        if hoverEnabled then budget = math.min(budget, hoverSpace - hoverSizes.small.height) end
+        local layout = windowLayout()
+        local title, guide = overviewHeader(layout)
+        table.insert(content, sectionCard("overview", title, guide or windowGrid(layout, minimum, budget)))
     end
     -- Revalidate against the rendered cards after filtering, grouping or entering Help.
     if not hoverCard then hoverId, hoverDeadline = nil, nil end
@@ -944,11 +978,9 @@ render = function()
         if #recent > 0 and #frequent > 0 then width = math.floor((width - 10) / 2) end
         if #recent > 0 then table.insert(cards, usageCard("Recently opened", recent, lastOpened, width)) end
         if #frequent > 0 then table.insert(cards, usageCard("Most opened", frequent, openCount, width)) end
-        -- Keep a full grid row accessible even with grouped windows on small outputs.
-        local visible = math.min(math.max(#recent, #frequent), math.clamp(math.floor((dashboardHeight - 500) / 100), 1, 5))
-        table.insert(content, ui.row({ key = "columns", height = showingHelp and 82 or 46 + 36 * visible, gap = 10 }, cards))
+        table.insert(content, ui.row({ key = "columns", height = showingHelp and 82 or usageHeight, gap = 10 }, cards))
     end
-    if not dashboard or noctalia.getConfig("show_all") or query ~= "" then
+    if showApps then
         table.insert(content, appList())
     else
         table.insert(content, ui.spacer({ flexGrow = 1 }))
@@ -965,9 +997,7 @@ render = function()
     if dashboard and hoverEnabled then
         -- Overlap the lower dashboard without moving the grid or replacing its hover targets.
         local children = { panel }
-        -- Reserve the toolbar, section headings and up to two rows of pins.
-        local pinSpace = #pins == 0 and 0 or (dashboardHeight >= 900 and 194 or 130)
-        local available = dashboardHeight - hoverFooter - 130 - pinSpace - windowGridHeight
+        local available = hoverSpace - windowGridHeight
         local height = math.min(hoverSize.height, math.max(hoverSizes.small.height, available))
         local width = math.floor(hoverSize.width * height / hoverSize.height)
         if showHover then table.insert(children, hoverPanel(hoverCard, width, height)) end

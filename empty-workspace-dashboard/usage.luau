@@ -183,6 +183,17 @@ function usage.applicationCards(cards, expanded)
     return result
 end
 
+-- Count card rows only, but include the headings that precede visible rows.
+function usage.windowGridHeight(rows, minimum, maximum, rowHeight, headings, available)
+    local height = 0
+    for row = 1, math.max(minimum, math.min(rows, maximum)) do
+        local nextHeight = height + (headings[row] or 0) + rowHeight
+        if row > 1 and nextHeight > available then break end
+        height = nextHeight
+    end
+    return height
+end
+
 -- A single untitled group preserves the compositor's order in flat mode.
 function usage.windowGroups(cards, layout, legacyGrouped)
     if #cards == 0 then return {} end
