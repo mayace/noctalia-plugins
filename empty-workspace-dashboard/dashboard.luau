@@ -1,3 +1,4 @@
+local compositor = require("./compositor.luau")
 local usage = require("./usage.luau")
 local styles = require("./styles.luau")
 local styleName, dashboardStyle
@@ -536,14 +537,14 @@ local function pinGrid()
 end
 
 local function focusWindow(id)
-    local started = noctalia.runAsync({ "umbriel", "msg", "window-focus", id }, function(result)
+    local started = noctalia.runAsync(compositor.focusCommand(id), function(result)
         if result.exitCode ~= 0 then
             failure = "Could not focus window"
             render()
         end
     end)
     if not started then
-        failure = "Could not start Umbriel"
+        failure = "Could not start window focus command"
         render()
     end
 end
@@ -556,7 +557,9 @@ local function windowHeading(label, count)
 end
 
 local function windowStyle()
-    return usage.preference(profile, "window_style", noctalia.getConfig("window_style"))
+    local style = usage.preference(profile, "window_style", noctalia.getConfig("window_style"))
+    if style == "preview" and not compositor.previews then return "icons" end
+    return style
 end
 
 local function groupsApps(group)
@@ -584,7 +587,7 @@ local function groupingButton(group)
     })
 end
 
-local hoverEnabled = noctalia.getConfig("hover_previews")
+local hoverEnabled = compositor.previews and noctalia.getConfig("hover_previews")
 
 local function windowLayout()
     if allWindows[1] then return allWindows[1].layout or "flat" end
@@ -624,14 +627,18 @@ local function overviewHeader(layout)
     option("window_style", style, "icons", "apps", "Icons only · Flat labels each icon’s monitor")
     option("window_style", style, "compact", "list", "Show small icons and window titles")
     option("window_style", style, "details", "list-details", "Show titles with location or app details")
-    option("window_style", style, "preview", "photo", "Preview window snapshots with grim")
+    if compositor.previews then
+        option("window_style", style, "preview", "photo", "Preview window snapshots with grim")
+    end
     local header = ui.row({ align = "center", gap = 8 }, {
         windowHeading("Open windows", count), groupingButton({}), styles.rule(dashboardStyle),
         layouts, segment(),
     })
     if not showingHelp then return header end
-    table.insert(help.window_layout, helpLine("photo", hoverEnabled and "Hover a window for a larger preview"
-        or "Enable hover previews in Settings", hoverEnabled))
+    if compositor.previews then
+        table.insert(help.window_layout, helpLine("photo", hoverEnabled and "Hover a window for a larger preview"
+            or "Enable hover previews in Settings", hoverEnabled))
+    end
     local guide = ui.column({ key = "window-guide", padding = 6, radius = 8, fill = dashboardStyle.segment }, {
         ui.row({ gap = 12 }, {
             ui.column({ flexGrow = 1 }, help.window_layout),

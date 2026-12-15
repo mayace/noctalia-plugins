@@ -1,27 +1,22 @@
 # Empty Workspace Dashboard
 
-A keyboard-first application launcher for Umbriel. By default the dashboard appears on the focused empty workspace, above the wallpaper and below application windows. It reserves no desktop space. Opening a window hides it; closing the last window brings it back.
+A keyboard-first application launcher for Umbriel and Niri. By default the dashboard appears on the focused empty workspace, above the wallpaper and below application windows. It reserves no desktop space. Opening a window hides it; closing the last window brings it back.
 
 ## Requirements
 
-- Umbriel and Noctalia. Stock Noctalia v5.7.0 works without dashboard shortcuts. For those shortcuts, use a build with layer `capture_keys` support (tested with patched commit `76cea7edb`).
+- Umbriel or Niri, plus Noctalia. Stock Noctalia v5.7.0 works without dashboard shortcuts. For those shortcuts, use a build with layer `capture_keys` support (tested with patched commit `76cea7edb`).
 - `/usr/bin/python3` with PyGObject and the `Gio` and `GioUnix` introspection bindings. On Arch Linux the packages are `python`, `python-gobject` and `glib2`.
 - A terminal emulator configured for GIO if you use `Terminal=true` applications.
 
 ## Compositor compatibility
 
-**Umbriel is the only supported compositor today.** The service exits on other compositors. The custom Noctalia build adds keyboard shortcuts, not support for additional compositors.
+The plugin detects the compositor automatically. No custom Noctalia build is needed for Niri.
 
-Niri is the first planned port. Noctalia exposes compositor-specific events through `noctalia.compositor.subscribe()`, so the plugin needs to translate them before it can decide when to show the dashboard.
+- **Umbriel:** Supports all visibility modes, desktop widget editor detection and optional previews.
+- **Niri (experimental):** Focused empty workspace only, regardless of the visibility setting. Window previews fall back to icons. The dashboard cannot detect the desktop widget editor. Sizing uses logical monitor dimensions, so large bars or reserved areas can cause clipping. Multi-monitor behavior is unverified.
+- **Other compositors:** The service stays inactive. Hyprland exposes changes but no initial snapshot through Noctalia’s plugin API. Sway has no event stream through this API in the tested build.
 
-| Compositor | What Noctalia provides | What the dashboard needs |
-| --- | --- | --- |
-| Umbriel | Initial snapshots and subsequent updates | Already implemented. |
-| Niri | Initial snapshots followed by incremental events | Track workspace and window changes, derive occupancy and focus windows with `niri msg action focus-window --id <ID>`. |
-| Hyprland | Changes only, with no initial snapshot | Query current state at startup and after reconnects, then reconcile events. A possible later port. |
-| Other compositors, including Sway | No event stream through this API in the reviewed build | Another source of workspace and window state. |
-
-The first Niri milestone targets the focused empty workspace and application launching without further Noctalia patches. Multi-monitor behavior, keyboard focus, usable screen area, desktop widget editor detection and window previews still need testing on Niri.
+Tested in an isolated single-output Niri 26.04 session with stock Noctalia v5.7.0: keyboard search and launch, typing in the launched terminal, workspace changes, moving a window and restoring the dashboard after the last window closes.
 
 ## Install or update
 
@@ -49,9 +44,9 @@ Choose **Dashboard visibility** in **Noctalia Settings → Plugins → Empty Wor
 - **Always visible**: show it on every monitor whose current workspace is empty.
 - **Always visible — dim unfocused**: use **Unfocused opacity (%)** (10–100%, default 70%) to fade the entire unfocused dashboard, including text and icons. This multiplies the existing background opacity rather than replacing it.
 
-Both always-visible modes work on stock Noctalia. Only the focused dashboard accepts input. Unfocused views are click-through, so focus the monitor before interacting. They show app icons instead of capturing window previews. Switching focus between monitors preserves each empty workspace’s search and selection in memory. Opening a window hides only that monitor’s dashboard and clears its search.
+Both always-visible modes work on Umbriel with stock Noctalia. Only the focused dashboard accepts input. Unfocused views are click-through, so focus the monitor before interacting. They show app icons instead of capturing window previews. Switching focus between monitors preserves each empty workspace’s search and selection in memory. Opening a window hides only that monitor’s dashboard and clears its search.
 
-Opening Noctalia’s desktop widget editor hides all dashboards so the editor toolbar can receive clicks. Closing it restores eligible dashboards.
+On Umbriel, opening Noctalia’s desktop widget editor hides all dashboards so the editor toolbar can receive clicks. Closing it restores eligible dashboards.
 
 Switch to an empty workspace. Use the **grid/list button** in the header to change layouts without clearing your search. The selected app stays selected when it’s available in the new list.
 
@@ -68,7 +63,7 @@ In Dashboard mode, use the sort buttons beside **All applications** to choose **
 
 In Dashboard mode, hover over a pinned app and click the filled pin in the top-right corner to unpin it. In **Recently opened** and **Most opened**, click the pin at the end of a row to pin or unpin the app without launching it.
 
-**Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus`. Scroll for more windows. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
+**Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus` or `niri msg action focus-window --id`. Scroll for more windows. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
 
 In plugin settings, **Minimum visible window rows** (0–10, default **0**) and **Maximum visible window rows** (1–10, default **2**) control when scrolling starts. By default, the section hides when no windows are open, grows from one to two rows, then scrolls. A positive minimum reserves rows even when empty. Set both values to **2** to reserve two rows. If the minimum exceeds the maximum, the minimum wins. Headings don’t count as rows. Available space can limit how many rows fit.
 

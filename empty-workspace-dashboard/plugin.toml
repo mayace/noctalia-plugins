@@ -3,7 +3,7 @@ name = "Empty Workspace Dashboard"
 author = "cesar"
 version = "0.1.0"
 plugin_api = 54
-description = "Search and launch installed applications on empty Umbriel workspaces."
+description = "Search and launch installed applications on empty Umbriel or Niri workspaces."
 dependencies = ["python", "python-gobject", "glib2"]
 
 [[setting]]

@@ -1,6 +1,5 @@
-if noctalia.compositor.name() ~= "umbriel" then
-    return
-end
+local compositor = require("./compositor.luau")
+if not compositor.subscribe then return end
 
 local usage = require("./usage.luau")
 local workspaces, windows, layers
@@ -207,7 +206,7 @@ local function setPreviews(request)
         clearBatch(currentBatch)
         currentBatch = nil
     end
-    if not shown or not request or not request.ids or #request.ids == 0 then return end
+    if not compositor.previews or not shown or not request or not request.ids or #request.ids == 0 then return end
     local style = usage.preference(profile, "window_style", noctalia.getConfig("window_style"))
     if style ~= "preview" and not (noctalia.getConfig("hover_previews") and #request.ids == 1) then return end
     wanted = request.ids
@@ -216,7 +215,7 @@ end
 noctalia.state.watch("previewRequest", setPreviews)
 
 local function reconcile()
-    local mode = noctalia.getConfig("visibility")
+    local mode = compositor.passive and noctalia.getConfig("visibility") or "focused"
     local nextWorkspace, outputs = targets(workspaces, windows, layers, mode)
     -- Keep search only across focus transfers on the same empty workspace.
     local function clearIfLeaving(output, id)
@@ -258,32 +257,13 @@ function onConfigChanged()
     reconcile()
 end
 
--- Umbriel reports post-scale logical bounds with exclusive zones already removed.
-local function publishAreas(outputs)
-    local areas = {}
-    for _, output in ipairs(outputs) do
-        areas[output.name] = output.usable_area
-    end
-    noctalia.state.set("areas", areas)
-end
-
-noctalia.compositor.subscribe({ events = { "workspaces", "windows", "layers", "outputs" } }, function(event, data)
-    if event == "reset" then
-        workspaces, windows, layers, live = nil, nil, nil, nil
-        publishAreas({})
-    elseif event == "outputs" then
-        publishAreas(data)
-        return
-    elseif event == "workspaces" then
-        workspaces = data
-    elseif event == "windows" then
-        windows = data
-        observeWindows()
-    elseif event == "layers" then
-        layers = data
-    else
-        return
-    end
+compositor.subscribe(function(state, event)
+    if event == "outputs" or event == "reset" then noctalia.state.set("areas", state.areas) end
+    if event == "outputs" then return end
+    if event == "reset" then live = nil end
+    local firstWindows = not windows and state.windows
+    workspaces, windows, layers = state.workspaces, state.windows, state.layers
+    if event == "windows" or firstWindows then observeWindows() end
     if event ~= "layers" then publishWindows() end
     reconcile()
 end)
