@@ -9,6 +9,7 @@ local pinRows = 3
 local DASH_WIDTH, DASH_HEIGHT = 840, 600
 -- The patched host only exposes the connector during layer initialization.
 local outputName = layer.outputName()
+local passive, visible = false, true
 local areas = noctalia.state.get("areas") or {}
 local allWindows = noctalia.state.get("openWindows") or {}
 local openWindows = allWindows
@@ -21,6 +22,8 @@ local byId = {}
 local matches = {}
 local query = ""
 local selected = 1
+local searchKey = outputName and noctalia.getConfig("visibility") ~= "focused" and ("search:" .. outputName)
+local savedQuery, savedSelection = "", 1
 local searchId = 0
 local failure
 local launching = false
@@ -382,7 +385,7 @@ end
 
 local function searchInput()
     return ui.input({
-        key = "search-" .. searchId, value = query, focus = true, flexGrow = dashboard and 1 or nil,
+        key = "search-" .. searchId, value = query, focus = not passive, flexGrow = dashboard and 1 or nil,
         placeholder = dashboard and "Search applications and windows…" or "Search applications…",
         onChange = function(text)
             query = text
@@ -931,6 +934,15 @@ local function shortcutFooter()
 end
 
 render = function()
+    if not visible then
+        layer.setNeedsFrameTick(false)
+        layer.render(ui.spacer({ flexGrow = 1 }))
+        return
+    end
+    if searchKey and not passive and (savedQuery ~= query or savedSelection ~= selected) then
+        savedQuery, savedSelection = query, selected
+        noctalia.state.set(searchKey, { query = query, selected = selected })
+    end
     lookups, pendingIcons = 0, false
     styleName = usage.preference(profile, "dashboard_style", noctalia.getConfig("dashboard_style"))
     dashboardStyle = styles.get(styleName)
@@ -968,7 +980,7 @@ render = function()
     if showHover and windowStyle() ~= "preview" then previewIds = { hoverId } end
     -- Only request snapshots for individual cards, never for collapsed groups or Help.
     local signature = table.concat(previewIds, "\n")
-    if requested ~= signature then
+    if not passive and requested ~= signature then
         requested = signature
         noctalia.state.set("previewRequest", { ids = previewIds })
     end
@@ -1003,7 +1015,9 @@ render = function()
         if showHover then table.insert(children, hoverPanel(hoverCard, width, height)) end
         panel = ui.column({ height = dashboardHeight, gap = -(height + hoverFooter), align = "center" }, children)
     end
-    layer.render(ui.column({ flexGrow = 1, align = "center", justify = "center" }, { panel }))
+    local opacity = passive and noctalia.getConfig("visibility") == "dim"
+        and noctalia.getConfig("unfocused_opacity") / 100 or 1
+    layer.render(ui.column({ flexGrow = 1, align = "center", justify = "center", opacity = opacity }, { panel }))
     layer.setNeedsFrameTick(pendingIcons or hoverDeadline ~= nil)
 end
 
@@ -1075,11 +1089,6 @@ function onConfigChanged()
     refresh()
 end
 
-noctalia.state.watch("previewPaths", function(value)
-    previewPaths = value or {}
-    if requested ~= "" then render() end
-end)
-
 noctalia.state.watch("openWindows", function(value)
     allWindows = value
     if dashboard then
@@ -1103,14 +1112,47 @@ noctalia.state.watch("areas", function(value)
     for name in pairs(areas) do if not previous[name] then return render() end end
 end)
 
+local function restoreSearch()
+    local saved = searchKey and noctalia.state.get(searchKey) or {}
+    query = saved.query or ""
+    filter()
+    selected = math.min(saved.selected or 1, math.max(1, #matches))
+    resultLimit = math.max(resultLimit, selected)
+    savedQuery, savedSelection = query, selected
+end
+
 local function loadCatalog(value)
     catalog = value
     byId = {}
     for _, app in ipairs(catalog and catalog.apps or {}) do byId[app.id] = app end
     updateSections()
-    filter()
+    restoreSearch()
     render()
 end
 
-noctalia.state.watch("catalog", loadCatalog)
-loadCatalog(noctalia.state.get("catalog"))
+local function start(isPassive)
+    passive = isPassive
+    if passive then
+        local workspace = (noctalia.state.get("passiveOutputs") or {})[outputName]
+        visible = workspace ~= nil
+        noctalia.state.watch("passiveOutputs", function(outputs)
+            if outputs[outputName] == workspace then return end
+            workspace = outputs[outputName]
+            visible = workspace ~= nil
+            if visible then restoreSearch() end
+            render()
+        end)
+    else
+        noctalia.state.watch("previewPaths", function(value)
+            previewPaths = value or {}
+            if requested ~= "" then render() end
+        end)
+    end
+    noctalia.state.watch("catalog", loadCatalog)
+    loadCatalog(noctalia.state.get("catalog"))
+end
+
+return {
+    start = start, onFrameTick = onFrameTick, onConfigChanged = onConfigChanged,
+    onKey = onKey, onPinHover = onPinHover, onWindowHover = onWindowHover,
+}

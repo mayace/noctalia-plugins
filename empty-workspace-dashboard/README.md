@@ -1,12 +1,27 @@
 # Empty Workspace Dashboard
 
-A keyboard-first application launcher for Umbriel. The dashboard appears on the focused empty workspace, above the wallpaper and below application windows. It reserves no desktop space. Opening a window hides it; closing the last window brings it back.
+A keyboard-first application launcher for Umbriel. By default the dashboard appears on the focused empty workspace, above the wallpaper and below application windows. It reserves no desktop space. Opening a window hides it; closing the last window brings it back.
 
 ## Requirements
 
 - Umbriel and Noctalia. Stock Noctalia v5.7.0 works without dashboard shortcuts. For those shortcuts, use a build with layer `capture_keys` support (tested with patched commit `76cea7edb`).
 - `/usr/bin/python3` with PyGObject and the `Gio` and `GioUnix` introspection bindings. On Arch Linux the packages are `python`, `python-gobject` and `glib2`.
 - A terminal emulator configured for GIO if you use `Terminal=true` applications.
+
+## Compositor compatibility
+
+**Umbriel is the only supported compositor today.** The service exits on other compositors. The custom Noctalia build adds keyboard shortcuts, not support for additional compositors.
+
+Niri is the first planned port. Noctalia exposes compositor-specific events through `noctalia.compositor.subscribe()`, so the plugin needs to translate them before it can decide when to show the dashboard.
+
+| Compositor | What Noctalia provides | What the dashboard needs |
+| --- | --- | --- |
+| Umbriel | Initial snapshots and subsequent updates | Already implemented. |
+| Niri | Initial snapshots followed by incremental events | Track workspace and window changes, derive occupancy and focus windows with `niri msg action focus-window --id <ID>`. |
+| Hyprland | Changes only, with no initial snapshot | Query current state at startup and after reconnects, then reconcile events. A possible later port. |
+| Other compositors, including Sway | No event stream through this API in the reviewed build | Another source of workspace and window state. |
+
+The first Niri milestone targets the focused empty workspace and application launching without further Noctalia patches. Multi-monitor behavior, keyboard focus, usable screen area, desktop widget editor detection and window previews still need testing on Niri.
 
 ## Install or update
 
@@ -28,7 +43,15 @@ NOCTALIA_BIN=/path/to/patched/noctalia ./empty-workspace-dashboard/install.sh
 
 ## Use
 
-Opening Noctalia’s desktop widget editor hides the dashboard so the editor toolbar can receive clicks. Closing the editor restores the dashboard only if the focused workspace is still empty.
+Choose **Dashboard visibility** in **Noctalia Settings → Plugins → Empty Workspace Dashboard**:
+
+- **Focused only** (default): show the dashboard only on the focused empty workspace.
+- **Always visible**: show it on every monitor whose current workspace is empty.
+- **Always visible — dim unfocused**: use **Unfocused opacity (%)** (10–100%, default 70%) to fade the entire unfocused dashboard, including text and icons. This multiplies the existing background opacity rather than replacing it.
+
+Both always-visible modes work on stock Noctalia. Only the focused dashboard accepts input. Unfocused views are click-through, so focus the monitor before interacting. They show app icons instead of capturing window previews. Switching focus between monitors preserves each empty workspace’s search and selection in memory. Opening a window hides only that monitor’s dashboard and clears its search.
+
+Opening Noctalia’s desktop widget editor hides all dashboards so the editor toolbar can receive clicks. Closing it restores eligible dashboards.
 
 Switch to an empty workspace. Use the **grid/list button** in the header to change layouts without clearing your search. The selected app stays selected when it’s available in the new list.
 

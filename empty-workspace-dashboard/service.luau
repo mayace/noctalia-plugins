@@ -151,27 +151,25 @@ local started = noctalia.runAsync({ "/usr/bin/python3", noctalia.pluginDir() .. 
 end)
 if not started then catalogError("could not start apps.py") end
 
-local function target()
-    if not workspaces or not windows or not layers then return nil end
+local targets = require("./visibility.luau")
+local passiveOutputs = {}
 
-    -- Both surfaces use the bottom layer. Yield even when the editor lacks focus.
-    for _, surface in ipairs(layers) do
-        if surface.namespace == "noctalia-desktop-widgets-editor" and surface.mapped then
-            return nil
-        end
+local function updatePassive(outputs)
+    local changed = false
+    for name, id in pairs(outputs) do
+        if passiveOutputs[name] ~= id then changed = true end
     end
-
-    for _, ws in ipairs(workspaces) do
-        if ws.active and ws.focused and ws.output and ws.output ~= ""
-            and ws.occupied == false and ws.window_count == 0 then
-            -- Pinned and scratchpad windows can be visible without counting as members.
-            for _, window in ipairs(windows) do
-                if window.output == ws.output and window.visible then return nil end
-            end
-            return ws
-        end
+    for name in pairs(passiveOutputs) do
+        if not outputs[name] then changed = true end
     end
-    return nil
+    if not changed then return end
+    noctalia.state.set("passiveOutputs", outputs)
+    if not next(outputs) then
+        noctalia.layer.hide("passive")
+    elseif not next(passiveOutputs) then
+        noctalia.layer.show("passive")
+    end
+    passiveOutputs = outputs
 end
 
 -- The service outlives the layer, so it can discard late captures after a hide.
@@ -218,7 +216,17 @@ end
 noctalia.state.watch("previewRequest", setPreviews)
 
 local function reconcile()
-    local nextWorkspace = target()
+    local mode = noctalia.getConfig("visibility")
+    local nextWorkspace, outputs = targets(workspaces, windows, layers, mode)
+    -- Keep search only across focus transfers on the same empty workspace.
+    local function clearIfLeaving(output, id)
+        if outputs[output] == id then return end
+        if nextWorkspace and nextWorkspace.output == output and nextWorkspace.id == id then return end
+        noctalia.state.set("search:" .. output, {})
+    end
+    for output, id in pairs(passiveOutputs) do clearIfLeaving(output, id) end
+    if shown and mode ~= "focused" then clearIfLeaving(shown.output, shown.id) end
+    updatePassive(outputs)
     if shown and nextWorkspace and shown.id == nextWorkspace.id
         and shown.output == nextWorkspace.output then return end
 
@@ -244,7 +252,9 @@ function onConfigChanged()
     publishWindows()
     -- Noctalia replaces the layer definition on settings changes, but keeps this service.
     setPreviews(nil)
-    shown = nil
+    for output in pairs(passiveOutputs) do noctalia.state.set("search:" .. output, {}) end
+    if shown then noctalia.state.set("search:" .. shown.output, {}) end
+    shown, passiveOutputs = nil, {}
     reconcile()
 end
 

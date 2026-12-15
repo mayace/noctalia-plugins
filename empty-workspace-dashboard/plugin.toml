@@ -3,8 +3,29 @@ name = "Empty Workspace Dashboard"
 author = "cesar"
 version = "0.1.0"
 plugin_api = 54
-description = "Search and launch installed applications on the focused empty Umbriel workspace."
+description = "Search and launch installed applications on empty Umbriel workspaces."
 dependencies = ["python", "python-gobject", "glib2"]
+
+[[setting]]
+key = "visibility"
+type = "select"
+label_key = "settings.visibility"
+default = "focused"
+options = [
+    { value = "focused", label_key = "settings.focused" },
+    { value = "always", label_key = "settings.always" },
+    { value = "dim", label_key = "settings.dim" },
+]
+
+[[setting]]
+key = "unfocused_opacity"
+type = "int"
+label_key = "settings.unfocused_opacity"
+default = 70
+min = 10
+max = 100
+step = 5
+visible_when = { key = "visibility", values = ["dim"] }
 
 [[setting]]
 key = "dashboard_style"
@@ -185,10 +206,20 @@ entry = "service.luau"
 
 [[layer]]
 id = "dashboard"
-entry = "dashboard.luau"
+entry = "active.luau"
 layer = "bottom"
 anchors = ["top", "bottom", "left", "right"]
 exclusive_zone = 0
 keyboard = "on_demand"
 capture_keys = ["Up", "Down", "Escape", "ctrl+p", "ctrl+n", "ctrl+shift+p"]
 output = "focused"
+
+[[layer]]
+id = "passive"
+entry = "passive.luau"
+layer = "bottom"
+anchors = ["top", "bottom", "left", "right"]
+exclusive_zone = 0
+keyboard = "none"
+click_through = true
+output = "all"

@@ -1,4 +1,9 @@
 {
+  "settings.visibility": "Dashboard visibility",
+  "settings.focused": "Focused only",
+  "settings.always": "Always visible",
+  "settings.dim": "Always visible — dim unfocused",
+  "settings.unfocused_opacity": "Unfocused opacity (%)",
   "settings.dashboard_style": "Default dashboard style",
   "settings.dashboard_glass": "Glass",
   "settings.dashboard_outline": "Outline",
