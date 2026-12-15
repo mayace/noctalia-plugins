@@ -17,8 +17,12 @@ function usage.preference(profile, key, default)
     return override and override.base == default and override.value or default
 end
 
+function usage.validAppSort(value)
+    return value == "name" or value == "recent" or value == "frequent"
+end
+
 function usage.restore(saved)
-    local profile = { pins = {}, stats = {}, layout = "compact", maximized = false }
+    local profile = { pins = {}, stats = {}, layout = "compact", maximized = false, appSort = "name" }
     profile.outputGrouping, profile.workspaceGrouping = {}, {}
     if type(saved) ~= "table" then return profile end
     for key in pairs(choices) do
@@ -37,6 +41,7 @@ function usage.restore(saved)
             end
         end
     end
+    if usage.validAppSort(saved.appSort) then profile.appSort = saved.appSort end
     profile.appIconsOnly = saved.appIconsOnly == true
     profile.pinIconsOnly = saved.pinIconsOnly == true
     profile.maximized = saved.maximized == true
@@ -247,6 +252,15 @@ function usage.ranked(apps, stats, frequent, limit)
         table.insert(results, apps[indices[i]])
     end
     return results
+end
+
+function usage.sortedApps(apps, stats, mode)
+    if mode == "name" or not next(stats) then return apps end
+    local result = usage.ranked(apps, stats, mode == "frequent", #apps)
+    for _, app in ipairs(apps) do
+        if not stats[app.id] then table.insert(result, app) end
+    end
+    return result
 end
 
 return usage

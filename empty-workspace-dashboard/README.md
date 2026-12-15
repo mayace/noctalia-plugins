@@ -41,6 +41,8 @@ Typing in Dashboard filters every visible section in place. Apps match by name, 
 
 Use the button beside **Pinned** or **All applications** to switch that grid between **Icons with names** (default) and **Icons only**. Each grid adapts to the available width and scrolls separately. Hover over a tile to see its full name and use the corner pin to pin or unpin it. The plugin remembers each grid’s choice independently of the other grid and the Open windows style.
 
+In Dashboard mode, use the sort buttons beside **All applications** to choose **Alphabetical** (A–Z, default), **Recently opened** (newest first) or **Most opened** (highest count first). The highlighted choice persists across restarts. Apps without recorded openings follow in alphabetical order. With no statistics, all three choices show A–Z. Sorting works even if the usage cards are hidden. While searching, the buttons disappear and results use fuzzy relevance. Clear the search to restore your sort order.
+
 In Dashboard mode, hover over a pinned app and click the filled pin in the top-right corner to unpin it. In **Recently opened** and **Most opened**, click the pin at the end of a row to pin or unpin the app without launching it.
 
 **Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus`. Scroll for more windows. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
@@ -110,7 +112,7 @@ Each newly observed window counts once, including windows opened outside the das
 
 Turning tracking off stops collection but keeps saved statistics. Click the **Reset statistics** icon beside the layout toggle, then **Clear** to remove counts and timestamps without changing pins or the layout preference. The reset button appears only when statistics exist.
 
-The service stores layout, style, maximize and global, monitor and workspace grouping preferences, ordered pins, and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
+The service stores layout, style, app sort order, maximize and global, monitor and workspace grouping preferences, ordered pins, and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
 
 ## Known limitations
 

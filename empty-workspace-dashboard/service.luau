@@ -31,6 +31,12 @@ noctalia.state.watch("setMaximized", function(maximized)
     save()
 end)
 
+noctalia.state.watch("setAppSort", function(mode)
+    if not usage.validAppSort(mode) or mode == profile.appSort then return end
+    profile.appSort = mode
+    save()
+end)
+
 noctalia.state.watch("setAppIconsOnly", function(enabled)
     if type(enabled) ~= "boolean" then return end
     profile.appIconsOnly = enabled

@@ -120,7 +120,10 @@ local function filter()
             section("Recently opened", recent, lastOpened)
             section("Most opened", frequent, openCount)
         end
-        if noctalia.getConfig("show_all") then section("All applications", apps) end
+        if noctalia.getConfig("show_all") then
+            if dashboard then apps = usage.sortedApps(apps, profile.stats, profile.appSort) end
+            section("All applications", apps)
+        end
         return
     end
 
@@ -416,6 +419,21 @@ end
 
 local function sectionTitle(title, icons, request)
     local controls = { heading(title), styles.rule(dashboardStyle) }
+    if request == "setAppIconsOnly" and query == "" then
+        local function sortButton(mode, glyph, tooltip)
+            table.insert(controls, ui.button({
+                key = "sort:" .. mode, glyph = glyph, tooltip = tooltip, controlSize = "sm",
+                variant = profile.appSort == mode and "primary" or "ghost",
+                onClick = function()
+                    searchId += 1
+                    noctalia.state.set("setAppSort", mode)
+                end,
+            }))
+        end
+        sortButton("name", "sort-ascending-letters", "Alphabetical (A–Z)")
+        sortButton("recent", "history", "Recently opened first")
+        sortButton("frequent", "chart-bar", "Most opened first")
+    end
     if request then
         table.insert(controls, ui.button({
             key = request, glyph = icons and "list-details" or "apps", controlSize = "sm",
@@ -440,7 +458,7 @@ local function appList()
     if showingHelp then
         local title = sectionTitle("All applications", profile.appIconsOnly, "setAppIconsOnly")
         return sectionCard("list", title, gridGuide(profile.appIconsOnly,
-            "Click an app to launch it. Use the corner pin to add it to Pinned."), nil, 1)
+            "Click to launch, pin in the corner. Sort by name, last opened or opening count outside search."), nil, 1)
     end
     local rows, cells = {}, {}
     local limit = math.min(resultLimit, #matches)
@@ -1002,8 +1020,8 @@ function onKey(chord, pressed, repeated)
     render()
 end
 
-local function refresh()
-    local current = matches[selected]
+local function refresh(resetSelection)
+    local current = not resetSelection and matches[selected]
     local oldIndex, oldLimit = selected, resultLimit
     local wasDashboard = dashboard
     updateSections()
@@ -1041,8 +1059,9 @@ noctalia.state.watch("openWindows", function(value)
 end)
 
 noctalia.state.watch("profile", function(value)
+    local sortChanged = dashboard and query == "" and profile.appSort ~= value.appSort
     profile = value
-    refresh()
+    refresh(sortChanged)
 end)
 
 noctalia.state.watch("areas", function(value)
