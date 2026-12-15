@@ -1,4 +1,4 @@
-local adapter = { previews = true, passive = true }
+local adapter = {}
 
 function adapter.focusCommand(id)
     return { "umbriel", "msg", "window-focus", id }
@@ -7,7 +7,7 @@ end
 function adapter.subscribe(update)
     local state = {}
     local events = { "workspaces", "windows", "layers", "outputs" }
-    return noctalia.compositor.subscribe({ events = events }, function(event, data)
+    noctalia.compositor.subscribe({ events = events }, function(event, data)
         if event == "reset" then
             state = { areas = {} }
         elseif event == "outputs" then

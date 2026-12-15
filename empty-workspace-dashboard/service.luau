@@ -206,7 +206,7 @@ local function setPreviews(request)
         clearBatch(currentBatch)
         currentBatch = nil
     end
-    if not compositor.previews or not shown or not request or not request.ids or #request.ids == 0 then return end
+    if not shown or not request or not request.ids or #request.ids == 0 then return end
     local style = usage.preference(profile, "window_style", noctalia.getConfig("window_style"))
     if style ~= "preview" and not (noctalia.getConfig("hover_previews") and #request.ids == 1) then return end
     wanted = request.ids
@@ -215,7 +215,7 @@ end
 noctalia.state.watch("previewRequest", setPreviews)
 
 local function reconcile()
-    local mode = compositor.passive and noctalia.getConfig("visibility") or "focused"
+    local mode = noctalia.getConfig("visibility")
     local nextWorkspace, outputs = targets(workspaces, windows, layers, mode)
     -- Keep search only across focus transfers on the same empty workspace.
     local function clearIfLeaving(output, id)
@@ -241,6 +241,7 @@ local function reconcile()
     end
 end
 
+local refreshVisibility
 function onConfigChanged()
     syncDefaults()
     local enabled = noctalia.getConfig("track_usage")
@@ -254,10 +255,12 @@ function onConfigChanged()
     for output in pairs(passiveOutputs) do noctalia.state.set("search:" .. output, {}) end
     if shown then noctalia.state.set("search:" .. shown.output, {}) end
     shown, passiveOutputs = nil, {}
+    if refreshVisibility then refreshVisibility() end
     reconcile()
 end
 
-compositor.subscribe(function(state, event)
+-- Niri also needs periodic layer checks; Umbriel is fully event-driven.
+update, refreshVisibility = compositor.subscribe(function(state, event)
     if event == "outputs" or event == "reset" then noctalia.state.set("areas", state.areas) end
     if event == "outputs" then return end
     if event == "reset" then live = nil end

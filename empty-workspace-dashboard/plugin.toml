@@ -56,6 +56,12 @@ step = 1
 visible_when = { key = "follow_bar_opacity", values = ["false"] }
 
 [[setting]]
+key = "show_footer_capsule"
+type = "bool"
+label_key = "settings.show_footer_capsule"
+default = false
+
+[[setting]]
 key = "track_usage"
 type = "bool"
 label_key = "settings.track_usage"

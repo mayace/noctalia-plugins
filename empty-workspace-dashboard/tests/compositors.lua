@@ -4,10 +4,24 @@ local targets = dofile(root .. "visibility.luau")
 local usage = dofile(root .. "usage.luau")
 local niri = dofile(root .. "niri.luau")
 local umbriel = dofile(root .. "umbriel.luau")
-local send, state, areas
+local send, state, areas, delayed
+local mode = "focused"
+local outputs = { { name = "winit", width = 1260, height = 700 } }
+local surfaces = { { namespace = "noctalia-bar-main", output = "winit" } }
+local bars = { main = { position = "top", reserve_space = true, thickness = 34, margin_edge = 4 } }
+local queries = 0
 noctalia = {
     compositor = { subscribe = function(_, callback) send = callback end },
-    outputs = function() return { { name = "winit", width = 1260, height = 700 } } end,
+    outputs = function() return outputs end,
+    getConfig = function() return mode end,
+    getSetting = function() return bars end,
+    json = { decode = function() return surfaces end },
+    runAsync = function(argv, finish)
+        assert(table.concat(argv, " ") == "niri msg -j layers")
+        queries = queries + 1
+        if delayed then delayed = finish else finish({ exitCode = 0 }) end
+        return true
+    end,
 }
 local function update(snapshot, event)
     if snapshot.areas then areas = snapshot.areas end
@@ -18,7 +32,7 @@ local function visible()
     return ws and ws.id
 end
 
-niri.subscribe(update)
+local poll, refresh = niri.subscribe(update)
 local function workspaces()
     send("WorkspacesChanged", { workspaces = {
         { id = 1, idx = 1, output = "winit", is_active = true, is_focused = true },
@@ -26,11 +40,12 @@ local function workspaces()
     } })
 end
 workspaces()
-assert(not state and areas.winit.width == 1260)
+assert(not state and queries == 0)
 send("WindowsChanged", { windows = {} })
-assert(visible() == "1")
+assert(visible() == "1" and areas.winit.width == 1260 and areas.winit.height == 662)
 send("WorkspaceActiveWindowChanged", { workspace_id = 1, active_window_id = 3 })
-assert(not visible())
+poll()
+assert(not visible() and queries == 1)
 send("WindowOpenedOrChanged", { window = { id = 3, workspace_id = 1 } })
 send("WorkspaceActiveWindowChanged", { workspace_id = 1 })
 assert(not visible()) -- Old window is still present until the move arrives.
@@ -51,6 +66,65 @@ workspaces()
 assert(not visible() and state.windows[1].id == "4")
 send("WindowsChanged", { windows = {} })
 assert(visible() == "1")
+
+-- Change focus between two simultaneously active workspaces, then unplug one.
+outputs[2] = { name = "DP-1", width = 1600, height = 900 }
+surfaces[2] = { namespace = "noctalia-bar-main", output = "DP-1" }
+bars.main.monitor = { dp = { match = "DP-1", position = "left", thickness = 40 } }
+mode = "dim"
+send("WorkspacesChanged", { workspaces = {
+    { id = 1, output = "winit", is_active = true, is_focused = true },
+    { id = 2, output = "DP-1", is_active = true, is_focused = false },
+} })
+poll()
+assert(areas["DP-1"].width == 1556 and areas["DP-1"].height == 900)
+local function check(expected, connector, id)
+    local active, passive = targets(state.workspaces, state.windows, state.layers, mode)
+    assert((active and active.id) == expected)
+    if connector then assert(passive[connector] == id) else assert(not next(passive)) end
+end
+check("1", "DP-1", "2")
+send("WorkspaceActivated", { id = 2, focused = true })
+check("2", "winit", "1")
+mode = "always"
+send("WindowOpenedOrChanged", { window = { id = 8, workspace_id = 2 } })
+check(nil, "winit", "1")
+mode = "focused"
+refresh()
+check(nil)
+mode = "always"
+refresh()
+check(nil, "winit", "1")
+surfaces[3] = { namespace = "noctalia-desktop-widgets-editor" }
+poll()
+check(nil)
+surfaces[3], surfaces[2], outputs[2] = nil, nil, nil
+outputs[1].height = 560
+workspaces()
+poll()
+check("1")
+assert(not areas["DP-1"] and areas.winit.height == 522)
+-- Ignore a failed refresh rather than exposing the dashboard over the editor.
+surfaces = { { namespace = "noctalia-desktop-widgets-editor" } }
+poll()
+check(nil)
+delayed = true
+poll()
+delayed({ exitCode = 1 })
+check(nil)
+poll()
+local before = queries
+poll()
+assert(queries == before)
+send("reset")
+delayed({ exitCode = 0 })
+assert(not visible() and not next(areas))
+-- A missing CLI must not prevent basic launching on a fresh connection.
+noctalia.runAsync = function() return false end
+workspaces()
+send("WindowsChanged", { windows = {} })
+check("1")
+assert(areas.winit.height == 560)
 
 umbriel.subscribe(update)
 send("workspaces", { { id = "u", output = "DP-1", occupied = false, window_count = 0, focused = true, active = true } })

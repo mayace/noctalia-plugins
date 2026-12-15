@@ -11,6 +11,7 @@
   "settings.dashboard_terminal": "Terminal",
   "settings.follow_bar_opacity": "Follow bar opacity",
   "settings.background_opacity": "Background opacity (%)",
+  "settings.show_footer_capsule": "Show footer capsule",
   "settings.track_usage": "Track application openings",
   "settings.track_usage_description": "Count new windows from all workspaces on this device. Turning this off stops collection without clearing saved counts.",
   "settings.show_windows": "Show open windows in Dashboard mode",

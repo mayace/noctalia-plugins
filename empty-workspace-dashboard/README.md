@@ -13,10 +13,10 @@ A keyboard-first application launcher for Umbriel and Niri. By default the dashb
 The plugin detects the compositor automatically. No custom Noctalia build is needed for Niri.
 
 - **Umbriel:** Supports all visibility modes, desktop widget editor detection and optional previews.
-- **Niri (experimental):** Focused empty workspace only, regardless of the visibility setting. Window previews fall back to icons. The dashboard cannot detect the desktop widget editor. Sizing uses logical monitor dimensions, so large bars or reserved areas can cause clipping. Multi-monitor behavior is unverified.
+- **Niri:** Supports all visibility modes. Keep `niri` on `PATH` for window focusing and layer checks. While a dashboard could be visible, the plugin checks `niri msg -j layers` once a second for the widget editor and Noctalia bars. Workspace and window changes are event-driven. Preview support depends on the Niri build.
 - **Other compositors:** The service stays inactive. Hyprland exposes changes but no initial snapshot through Noctalia’s plugin API. Sway has no event stream through this API in the tested build.
 
-Tested in an isolated single-output Niri 26.04 session with stock Noctalia v5.7.0: keyboard search and launch, typing in the launched terminal, workspace changes, moving a window and restoring the dashboard after the last window closes.
+Tested with Niri 26.04 and a development build (`57fceb56`), stock Noctalia v5.7.0 and the keyboard patch. Multi-monitor focus transfers and output removal/reconnection were tested with two virtual outputs, not physical monitors.
 
 ## Install or update
 
@@ -44,9 +44,9 @@ Choose **Dashboard visibility** in **Noctalia Settings → Plugins → Empty Wor
 - **Always visible**: show it on every monitor whose current workspace is empty.
 - **Always visible — dim unfocused**: use **Unfocused opacity (%)** (10–100%, default 70%) to fade the entire unfocused dashboard, including text and icons. This multiplies the existing background opacity rather than replacing it.
 
-Both always-visible modes work on Umbriel with stock Noctalia. Only the focused dashboard accepts input. Unfocused views are click-through, so focus the monitor before interacting. They show app icons instead of capturing window previews. Switching focus between monitors preserves each empty workspace’s search and selection in memory. Opening a window hides only that monitor’s dashboard and clears its search.
+Both always-visible modes work on Umbriel and Niri with stock Noctalia. Only the focused dashboard accepts input. Unfocused views are click-through, so focus the monitor before interacting. They show app icons instead of capturing window previews. Switching focus between monitors preserves each empty workspace’s search and selection in memory. Opening a window hides only that monitor’s dashboard and clears its search.
 
-On Umbriel, opening Noctalia’s desktop widget editor hides all dashboards so the editor toolbar can receive clicks. Closing it restores eligible dashboards.
+Opening Noctalia’s desktop widget editor hides all dashboards so the editor toolbar can receive clicks. Closing it restores eligible dashboards. On Niri, allow about one second for either change.
 
 Switch to an empty workspace. Use the **grid/list button** in the header to change layouts without clearing your search. The selected app stays selected when it’s available in the new list.
 
@@ -82,7 +82,7 @@ The stack button beside a workspace or monitor overrides the global choice for t
 
 **Default open window style** works with all four layouts. **Layout default** keeps the original presentation. Choose **Icons only** for a dense grid with title and location tooltips, **Compact** for small icons and titles, or **Details** for larger icons and a second line with location or application information not already in the heading. This setting does not change the Compact launcher.
 
-Select the **photo button** in Open windows for **Preview**. This opt-in style shows still snapshots beside window titles and locations, including windows on other workspaces. Expand an application group to preview its windows. Install `grim` with `-T` support for per-window capture. Missing, unavailable or blocked captures fall back to app icons; the plugin never substitutes a screenshot of the whole monitor.
+Select the **photo button** in Open windows for **Preview**. This opt-in style shows still snapshots beside window titles and locations, including windows on other workspaces. Expand an application group to preview its windows. Install `grim` with `-T` support for per-window capture. Missing, unavailable or blocked captures fall back to app icons; the plugin never substitutes a screenshot of the whole monitor. Niri must support per-window image capture: the tested 26.04 release showed icons, while development build `57fceb56` displayed inline and hover previews. The plugin does not use Niri’s screenshot action because that would replace the clipboard.
 
 **Hover previews** are off by default. Enable **Preview windows on hover** in plugin settings, then rest the pointer on an individual window for 300 ms. A larger snapshot, title and location appear above the dashboard footer without moving the grid. Move away to dismiss it. Expand grouped applications first. With hover previews enabled, choose **Hover preview size**: **Small** (306 × 164, default), **Medium** (420 × 236) or **Large** (560 × 315). Larger sizes use higher-resolution snapshots. The panel shrinks to fit below the window grid when needed. Inline Preview cards keep their original size. Preview style reuses its existing snapshots; other styles request just the hovered window and release its snapshot when you leave. The same `grim` requirement and icon fallback apply.
 
@@ -124,6 +124,8 @@ In Dashboard mode, click the **palette button** beside Maximize to see all four 
 
 In **Noctalia Settings → Plugins → Empty Workspace Dashboard**, **Follow bar opacity** is on by default. The dashboard follows the first configured top bar’s background opacity, falling back to the default or first available bar. Turn it off to set **Background opacity (%)** from 0 to 100 (default 25%). Only the background changes; text, icons and selection stay opaque. This does not enable compositor blur.
 
+Enable **Show footer capsule** (off by default) to put Dashboard shortcuts on one centered background for better contrast over wallpaper. It also applies in Help mode and leaves Compact unchanged. The capsule uses the same bar’s capsule opacity even when **Follow bar opacity** is off. It has rounded ends except in Terminal, which keeps square corners.
+
 ## Usage statistics and privacy
 
 Tracking is **off by default**. In **Noctalia Settings → Plugins → Empty Workspace Dashboard**, enable **Track application openings** to collect statistics. You can also show or hide each section and set separate limits for recent and most-opened apps (1–20, default 5). Hiding a section does not change collection.
@@ -136,6 +138,7 @@ The service stores layout, style, app sort order, maximize and global, monitor a
 
 ## Known limitations
 
+- Niri does not report the usable area in its event stream. The dashboard estimates it from logical output dimensions and mapped Noctalia bars, including their configured edge margins. Auto-hidden bars, docks and other applications’ reserved areas can leave gaps or cause clipping. If the layer query fails at startup, sizing falls back to the full logical output and editor detection waits for a successful query.
 - Overview or a Noctalia panel can leave the dashboard unfocused after dismissal. Switching to another empty workspace restores focus.
 - Reconnecting an output can leave the dashboard on the wrong monitor. Reloading the plugin and switching workspaces can restore targeting.
 - GIO can report a successful launch even if an app exits immediately or activates a window elsewhere. Only workspace occupancy hides the dashboard. Repeated launches are suppressed while the helper runs and for one second after success.

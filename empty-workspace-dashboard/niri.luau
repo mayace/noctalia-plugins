@@ -1,4 +1,48 @@
-local adapter = { previews = false, passive = false }
+local adapter = {}
+
+-- Niri lists layer namespaces but not exclusive zones. Match only mapped
+-- Noctalia bars to their settings, in the same logical units as outputs().
+local function layout(surfaces)
+    local areas, layers = {}, {}
+    for _, output in ipairs(noctalia.outputs()) do
+        areas[output.name] = { width = output.width, height = output.height }
+    end
+    local bars = noctalia.getSetting("bar") or {}
+    for _, surface in ipairs(surfaces) do
+        local name = surface.namespace or ""
+        if name == "noctalia-desktop-widgets-editor" then
+            layers[1] = { namespace = name, mapped = true }
+        end
+        local area = areas[surface.output]
+        local bar = bars[name:match("^noctalia%-bar%-(.+)$")]
+        if area and bar then
+            local override = {}
+            for _, config in pairs(bar.monitor or {}) do
+                if config.match == surface.output then override = config; break end
+            end
+            local reserve = override.reserve_space
+            if reserve == nil then reserve = bar.reserve_space end
+            if reserve then
+                local edge = override.position or bar.position
+                local axis = (edge == "left" or edge == "right") and "width" or "height"
+                local size = (override.thickness or bar.thickness or 0)
+                    + (override.margin_edge or bar.margin_edge or 0)
+                    + math.max(0, override.margin_opposite_edge or bar.margin_opposite_edge or 0)
+                area[axis] = math.max(0, area[axis] - size)
+            end
+        end
+    end
+    return areas, layers
+end
+
+local function sameAreas(previous, current)
+    for name, area in pairs(current) do
+        local old = previous[name]
+        if not old or old.width ~= area.width or old.height ~= area.height then return false end
+    end
+    for name in pairs(previous) do if not current[name] then return false end end
+    return true
+end
 
 function adapter.focusCommand(id)
     return { "niri", "msg", "action", "focus-window", "--id", tostring(id) }
@@ -14,8 +58,35 @@ end
 -- Niri sends independent workspace and window snapshots, then deltas by ID.
 -- Keep window order stable for the keyboard selection when titles change.
 function adapter.subscribe(update)
-    local spaces, windows
-    local byId = {}
+    local spaces, windows, layers, pending
+    local byId, areas = {}, {}
+    local watching = false
+
+    -- The event stream omits layer changes and output resizes. Check once per
+    -- service tick only while an empty workspace could display a dashboard.
+    local function poll()
+        if not watching or pending then return end
+        local request = {}
+        pending = request
+        local function finish(result)
+            if pending ~= request then return end
+            pending = nil
+            local surfaces = result and result.exitCode == 0 and not result.stdoutTruncated
+                and noctalia.json.decode(result.stdout)
+            if type(surfaces) ~= "table" and layers then return end
+            local bounds, current = layout(surfaces or {})
+            if not sameAreas(areas, bounds) then
+                areas = bounds
+                update({ areas = areas }, "outputs")
+            end
+            if not layers or #layers ~= #current then
+                layers = current
+                update({ workspaces = spaces, windows = windows, layers = layers }, "layers")
+            end
+        end
+        if not noctalia.runAsync({ "niri", "msg", "-j", "layers" }, finish) then finish(nil) end
+    end
+
     local function publish(event)
         if not spaces or not windows then return end
         for _, ws in ipairs(spaces) do ws.window_count = 0 end
@@ -23,17 +94,22 @@ function adapter.subscribe(update)
             local ws = byId[window.workspace]
             if ws then ws.window_count = ws.window_count + 1 end
         end
+        watching = false
+        local multi = noctalia.getConfig("visibility") ~= "focused"
         for _, ws in ipairs(spaces) do
             -- The active-window change can precede the corresponding window event.
             ws.occupied = ws.hasActiveWindow or ws.window_count > 0
+            if ws.active and ws.output and not ws.occupied and (ws.focused or multi) then watching = true end
         end
-        -- No layer snapshots in Niri's stream; editor detection is unavailable.
-        update({ workspaces = spaces, windows = windows, layers = {} }, event)
+        if not watching then layers, pending = nil, nil end
+        update({ workspaces = spaces, windows = windows, layers = layers }, event)
+        if not layers then poll() end
     end
 
-    return noctalia.compositor.subscribe({}, function(event, data)
+    noctalia.compositor.subscribe({}, function(event, data)
         if event == "reset" then
-            spaces, windows, byId = nil, nil, {}
+            spaces, windows, layers, pending = nil, nil, nil, nil
+            byId, areas, watching = {}, {}, false
             update({ areas = {} }, "reset")
         elseif event == "WorkspacesChanged" then
             spaces, byId = {}, {}
@@ -46,12 +122,6 @@ function adapter.subscribe(update)
                 table.insert(spaces, ws)
                 byId[ws.id] = ws
             end
-            -- Logical monitor bounds are an estimate, not a usable-area report.
-            local areas = {}
-            for _, output in ipairs(noctalia.outputs()) do
-                areas[output.name] = { width = output.width, height = output.height }
-            end
-            update({ areas = areas }, "outputs")
             publish("workspaces")
         elseif event == "WorkspaceActivated" then
             local target = byId[tostring(data.id)]
@@ -88,6 +158,7 @@ function adapter.subscribe(update)
             end
         end
     end)
+    return poll, function() publish("workspaces") end
 end
 
 return adapter

@@ -31,9 +31,13 @@ local launching = false
 local lastLaunch = 0
 local render
 
-local function backgroundFill()
+-- Resolve both fills from the same bar, even with a custom dashboard opacity.
+local function dashboardFills()
     local opacity = noctalia.getConfig("background_opacity") / 100
-    if noctalia.getConfig("follow_bar_opacity") then
+    local follow = noctalia.getConfig("follow_bar_opacity")
+    local capsule = noctalia.getConfig("show_footer_capsule")
+    local capsuleOpacity = 1
+    if follow or capsule then
         local bars = noctalia.getSetting("bar") or {}
         local bar = bars.default
         for _, name in ipairs(bars.order or {}) do
@@ -44,12 +48,15 @@ local function backgroundFill()
                 break
             end
         end
-        if bar then opacity = bar.background_opacity or opacity end
+        if bar then
+            if follow then opacity = bar.background_opacity or opacity end
+            capsuleOpacity = bar.capsule_opacity or capsuleOpacity
+        end
     end
-    return "surface/" .. tostring(opacity)
+    return "surface/" .. tostring(opacity), capsule and ("surface_container/" .. tostring(capsuleOpacity))
 end
 
-local background = backgroundFill()
+local background, footerFill = dashboardFills()
 
 local function relativeTime(timestamp)
     local seconds = (noctalia.nowMs() - timestamp) / 1000
@@ -557,9 +564,7 @@ local function windowHeading(label, count)
 end
 
 local function windowStyle()
-    local style = usage.preference(profile, "window_style", noctalia.getConfig("window_style"))
-    if style == "preview" and not compositor.previews then return "icons" end
-    return style
+    return usage.preference(profile, "window_style", noctalia.getConfig("window_style"))
 end
 
 local function groupsApps(group)
@@ -587,7 +592,7 @@ local function groupingButton(group)
     })
 end
 
-local hoverEnabled = compositor.previews and noctalia.getConfig("hover_previews")
+local hoverEnabled = noctalia.getConfig("hover_previews")
 
 local function windowLayout()
     if allWindows[1] then return allWindows[1].layout or "flat" end
@@ -627,18 +632,14 @@ local function overviewHeader(layout)
     option("window_style", style, "icons", "apps", "Icons only · Flat labels each icon’s monitor")
     option("window_style", style, "compact", "list", "Show small icons and window titles")
     option("window_style", style, "details", "list-details", "Show titles with location or app details")
-    if compositor.previews then
-        option("window_style", style, "preview", "photo", "Preview window snapshots with grim")
-    end
+    option("window_style", style, "preview", "photo", "Preview window snapshots with grim")
     local header = ui.row({ align = "center", gap = 8 }, {
         windowHeading("Open windows", count), groupingButton({}), styles.rule(dashboardStyle),
         layouts, segment(),
     })
     if not showingHelp then return header end
-    if compositor.previews then
-        table.insert(help.window_layout, helpLine("photo", hoverEnabled and "Hover a window for a larger preview"
-            or "Enable hover previews in Settings", hoverEnabled))
-    end
+    table.insert(help.window_layout, helpLine("photo", hoverEnabled and "Hover a window for a larger preview"
+        or "Enable hover previews in Settings", hoverEnabled))
     local guide = ui.column({ key = "window-guide", padding = 6, radius = 8, fill = dashboardStyle.segment }, {
         ui.row({ gap = 12 }, {
             ui.column({ flexGrow = 1 }, help.window_layout),
@@ -910,15 +911,18 @@ local function usageCard(title, apps, detail, width)
     return sectionCard(title, sectionTitle(title), ui.scroll({ flexGrow = 1 }, rows), width)
 end
 
+-- Keep the footer height fixed so the capsule doesn't move the grid or hover previews.
 local function shortcutFooter()
     local items = {}
+    local capsule = footerFill and (showingHelp or not failure)
     local function shortcut(keys, action)
+        -- Bold keys replace the individual key outlines inside the capsule.
+        local keyLabel = ui.label({ text = keys, fontSize = 12, color = "on_surface",
+            fontWeight = capsule and "bold" or nil })
         table.insert(items, ui.row({ align = "center", gap = 6 }, {
-            ui.row({ paddingH = 7, height = 22, align = "center", radius = dashboardStyle.radius or 5,
-                fill = dashboardStyle.keyFill, border = dashboardStyle.keyBorder, borderWidth = 1 }, {
-                ui.label({ text = keys, fontSize = 12, color = "on_surface" }),
-            }),
-            ui.label({ text = action, fontSize = 12, color = "on_surface_variant" }),
+            capsule and keyLabel or ui.row({ paddingH = 7, height = 22, align = "center", radius = dashboardStyle.radius or 5,
+                fill = dashboardStyle.keyFill, border = dashboardStyle.keyBorder, borderWidth = 1 }, { keyLabel }),
+            ui.label({ text = action, fontSize = 12, color = capsule and "on_surface" or "on_surface_variant" }),
         }))
     end
     if showingHelp then
@@ -933,6 +937,12 @@ local function shortcutFooter()
         shortcut("Enter", "Open")
         shortcut("Ctrl+Shift+P", "Pin")
         shortcut("Esc", "Clear")
+    end
+    if capsule then
+        return ui.row({ key = "shortcuts", height = 32, justify = "center", align = "center" }, {
+            ui.row({ height = 32, paddingH = 16, gap = 16, align = "center",
+                fill = footerFill, radius = dashboardStyle.radius or 16 }, items),
+        })
     end
     return ui.row({
         key = "shortcuts", height = 32, align = "center", justify = "center", gap = 16,
@@ -1091,8 +1101,9 @@ local function refresh(resetSelection)
     render()
 end
 
+-- Refresh appearance and results when plugin settings change.
 function onConfigChanged()
-    background = backgroundFill()
+    background, footerFill = dashboardFills()
     refresh()
 end
 
