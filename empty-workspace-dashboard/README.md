@@ -35,6 +35,8 @@ Switch to an empty workspace. Use the **grid/list button** in the header to chan
 - **Compact** (default) shows Pinned, Recently opened, Most opened, then All applications in alphabetical order. Typing replaces these sections with one fuzzy search list.
 - **Dashboard** puts search at the top, followed by Pinned, Open windows, side-by-side Recently opened and Most opened cards, and a full-width All applications grid. If only one usage card is available, it fills the row. Click an entry or use **Tab / Shift+Tab** and **Enter** to open it.
 
+Click **ⓘ** beside Settings in the top toolbar to enter **Help mode**. The dashboard keeps its visible sections and replaces their contents with a guide to the controls, including window layouts, monitor stickers and usage rankings. Active window options are highlighted. Click **ⓘ** again or press **Esc** (with shortcut support) to return without clearing your search.
+
 Typing in Dashboard filters every visible section in place. Apps match by name, and windows also match by title. Pins and usage cards keep their order; All applications ranks matches by fuzzy score. Window groups and counts reflect matching windows only. A section with no matches keeps its heading. Clear the query to restore the unfiltered view.
 
 Use the button beside **Pinned** or **All applications** to switch that grid between **Icons with names** (default) and **Icons only**. Each grid adapts to the available width and scrolls separately. Hover over a tile to see its full name and use the corner pin to pin or unpin it. The plugin remembers each grid’s choice independently of the other grid and the Open windows style.
@@ -43,7 +45,7 @@ In Dashboard mode, hover over a pinned app and click the filled pin in the top-r
 
 **Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus`. Scroll for more windows. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
 
-Use the two sets of buttons in the **Open windows** header to switch layouts and styles. Hover for names. The highlighted buttons show your current choices. **Show window counts in headings** controls totals for the overview, monitors and workspaces; application groups retain their counts.
+Use the two sets of buttons in the **Open windows** header to switch layouts and styles. Active choices are highlighted. **Show window counts in headings** controls totals for the overview, monitors and workspaces; application groups retain their counts.
 
 Choose **Default open window layout** in plugin settings. **Use previous grouping setting** honors the existing workspace toggle (Flat on new installs).
 
@@ -58,6 +60,8 @@ The stack button beside a workspace or monitor overrides the global choice for t
 
 **Default open window style** works with all four layouts. **Layout default** keeps the original presentation. Choose **Icons only** for a dense grid with title and location tooltips, **Compact** for small icons and titles, or **Details** for larger icons and a second line with location or application information not already in the heading. This setting does not change the Compact launcher.
 
+With multiple monitors connected, **Flat → Icons only** adds a colored output sticker (e.g. `DP1` or `HDM1`) to each window icon. The sticker abbreviates the connector name. If an application group spans monitors, expand it to see each window’s sticker.
+
 Noctalia settings are read-only to plugins. Header buttons save overrides without changing the Settings screen. Selecting the configured default clears an override, as does changing that default in Settings. Expanding an application group is temporary.
 
 In Dashboard mode, click **Maximize** beside Settings to fill the same usable area as a maximized window, leaving reserved bars visible. Click **Restore** to return to the centered dashboard. The plugin remembers this choice across workspaces and restarts. Compact mode stays the same size.
@@ -70,7 +74,7 @@ With `capture_keys` support, these additional shortcuts are available:
 
 - **Up** or **Ctrl+P** selects the previous result. **Down** or **Ctrl+N** selects the next.
 - **Ctrl+Shift+P** pins or unpins the selected app.
-- **Escape** clears the query and refocuses search.
+- **Escape** exits Help mode if open. Otherwise it clears the query and refocuses search.
 
 The service loads the catalog once on startup and shares it with new dashboard instances. GIO handles desktop entry visibility, user overrides and launching by desktop ID. After installing or removing applications, refresh the catalog by disabling and enabling the plugin. To leave it disabled, run only the first command:
 

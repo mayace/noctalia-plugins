@@ -249,6 +249,26 @@ local function toolbar(controls)
     }, controls)
 end
 
+local showingHelp = false
+
+local function helpLine(glyph, text, active)
+    local color = active and "primary" or "on_surface"
+    return ui.row({ align = "center", gap = 6, height = 20 }, {
+        ui.glyph({ name = glyph, size = 16, color = color }),
+        ui.label({ text = text, fontSize = 12, color = color }),
+    })
+end
+
+local function toolbarGuide()
+    local items = {}
+    if next(profile.stats) then table.insert(items, helpLine("history-off", "Reset stats")) end
+    table.insert(items, helpLine("list", "Compact"))
+    table.insert(items, helpLine("palette", "Style"))
+    table.insert(items, profile.maximized and helpLine("minimize", "Restore") or helpLine("maximize", "Maximize"))
+    table.insert(items, helpLine("settings", "Settings"))
+    return ui.row({ flexGrow = 1, gap = 12, align = "center" }, items)
+end
+
 local function header(search)
     local controls = {}
     if search then table.insert(controls, search) end
@@ -293,6 +313,7 @@ local function header(search)
             key = "reset", glyph = "history-off", variant = "ghost", controlSize = "sm",
             tooltip = "Reset statistics",
             onClick = function()
+                showingHelp = false
                 confirming = true
                 render()
             end,
@@ -308,6 +329,7 @@ local function header(search)
         tooltip = tooltip,
         onClick = function()
             searchId += 1
+            showingHelp = false
             noctalia.state.set("setLayout", prefersDashboard and "compact" or "dashboard")
         end,
     }))
@@ -317,6 +339,7 @@ local function header(search)
             tooltip = "Choose dashboard style",
             onClick = function()
                 confirming = false
+                showingHelp = false
                 choosingStyle = true
                 render()
             end,
@@ -327,6 +350,16 @@ local function header(search)
             onClick = function()
                 searchId += 1
                 noctalia.state.set("setMaximized", not profile.maximized)
+            end,
+        }))
+        table.insert(controls, ui.button({
+            key = "dashboard-help", glyph = "info-circle", controlSize = "sm",
+            variant = showingHelp and "primary" or "ghost",
+            tooltip = showingHelp and "Close dashboard help" or "Explain dashboard controls",
+            onClick = function()
+                confirming = false
+                showingHelp = not showingHelp
+                render()
             end,
         }))
     end
@@ -395,7 +428,19 @@ local function sectionTitle(title, icons, request)
     return ui.row({ align = "center", gap = 6 }, controls)
 end
 
+local function gridGuide(icons, text)
+    return ui.column({}, {
+        helpLine("pin", text),
+        icons and helpLine("list-details", "Show names under icons") or helpLine("apps", "Hide names and show icons only"),
+    })
+end
+
 local function appList()
+    if showingHelp then
+        local title = sectionTitle("All applications", profile.appIconsOnly, "setAppIconsOnly")
+        return sectionCard("list", title, gridGuide(profile.appIconsOnly,
+            "Click an app to launch it. Use the corner pin to add it to Pinned."), nil, 1)
+    end
     local rows, cells = {}, {}
     local limit = math.min(resultLimit, #matches)
     local columns = gridColumns(profile.appIconsOnly)
@@ -524,7 +569,11 @@ local function overviewHeader()
     local function segment()
         return ui.row({ align = "center", gap = 2, paddingH = 3, radius = 9, fill = dashboardStyle.segment }, controls)
     end
+    local help = { window_layout = {}, window_style = {} }
     local function option(key, current, value, glyph, tooltip)
+        if showingHelp then
+            table.insert(help[key], helpLine(glyph, tooltip, current == value))
+        end
         table.insert(controls, ui.button({
             key = key .. ":" .. value, glyph = glyph, tooltip = tooltip, controlSize = "sm",
             variant = current == value and "primary" or "ghost",
@@ -534,26 +583,60 @@ local function overviewHeader()
         }))
     end
     local layout = allWindows[1].layout or "flat"
-    option("window_layout", layout, "flat", "layout-grid", "Flat layout")
+    option("window_layout", layout, "flat", "layout-grid", "Show all windows in one grid")
     option("window_layout", layout, "workspace", "layout-list", "Group by workspace")
-    option("window_layout", layout, "columns", "layout-columns", "Output columns")
-    option("window_layout", layout, "rows", "layout-rows", "Output rows")
+    option("window_layout", layout, "columns", "layout-columns", "Show monitors side by side")
+    option("window_layout", layout, "rows", "layout-rows", "Stack monitors vertically")
     local layouts = segment()
     controls = {}
     local style = windowStyle()
-    option("window_style", style, "auto", "wand", "Layout default style")
-    option("window_style", style, "icons", "apps", "Icons only")
-    option("window_style", style, "compact", "list", "Compact style")
-    option("window_style", style, "details", "list-details", "Details")
-    return ui.row({ align = "center", gap = 8 }, {
+    option("window_style", style, "auto", "wand", "Use the layout’s default style")
+    option("window_style", style, "icons", "apps", "Icons only · Flat labels each icon’s monitor")
+    option("window_style", style, "compact", "list", "Show small icons and window titles")
+    option("window_style", style, "details", "list-details", "Show titles with location or app details")
+    local header = ui.row({ align = "center", gap = 8 }, {
         windowHeading("Open windows", count), groupingButton({}), styles.rule(dashboardStyle),
         layouts, segment(),
     })
+    if not showingHelp then return header end
+    local guide = ui.column({ key = "window-guide", padding = 6, radius = 8, fill = dashboardStyle.segment }, {
+        ui.row({ gap = 12 }, {
+            ui.column({ flexGrow = 1 }, help.window_layout),
+            ui.column({ flexGrow = 1 }, help.window_style),
+        }),
+        helpLine("stack", "Group by application. Right-click a section’s stack to follow the global setting.", groupsApps({})),
+    })
+    return header, guide
 end
 
 local function groupHeader(group)
     return ui.row({ height = 34, gap = 6, align = "center" }, {
         windowHeading(group.label, #group.cards), groupingButton(group),
+    })
+end
+
+local function outputStickers()
+    local names = {}
+    for name in pairs(areas) do table.insert(names, name) end
+    if #names < 2 then return nil end
+    table.sort(names)
+    local colors = { "#2159A5", "#16704C", "#A24513", "#7342A8" }
+    local stickers = {}
+    for i, name in ipairs(names) do
+        local short = name:gsub("^HDMI%-A%-", "HDM"):gsub("%-", "")
+        if #short > 5 then short = "M" .. i end
+        stickers[name] = { text = short, fill = colors[(i - 1) % #colors + 1] }
+    end
+    return stickers
+end
+
+local function stickerIcon(icon, sticker)
+    -- Draw the pill last, overlapping only the icon's upper-right corner.
+    return ui.row({ align = "start", gap = -10 }, {
+        ui.column({ height = 34, justify = "end" }, { icon }),
+        ui.row({ height = 14, paddingH = 3, radius = 6, align = "center", fill = sticker.fill }, {
+            ui.label({ text = sticker.text, color = "#FFFFFF", fontSize = 9, fontWeight = "bold" }),
+        }),
     })
 end
 
@@ -566,8 +649,9 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
         expanded[key] = states
         cards = usage.applicationCards(cards, states)
     end
+    local stickers = style == "icons" and not group.label and outputStickers()
     if style == "icons" then
-        local cellWidth = states and 74 or 40
+        local cellWidth = states and 74 or (stickers and 54 or 40)
         columns = math.max(1, math.floor((width + 6) / (cellWidth + 6)))
         width = cellWidth
     end
@@ -575,12 +659,25 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
     for index, window in ipairs(cards) do
         local app = byId[window.app]
         local title = window.title or (app and app.name) or window.fallback
-        local content = { appIcon(app, "on_surface", style == "compact" and 20 or 28) }
+        local icon = appIcon(app, "on_surface", style == "compact" and 20 or 28)
+        local output = window.output
+        if stickers and window.members then
+            output = window.members[1].output
+            for _, member in ipairs(window.members) do
+                if member.output ~= output then
+                    output = nil
+                    break
+                end
+            end
+        end
+        local sticker = stickers and stickers[output]
+        local content = { sticker and stickerIcon(icon, sticker) or icon }
         local tooltip
         if window.members then
             local open = states[window.id]
             local count = tostring(#window.members)
             tooltip = (open and "Collapse " or "Expand ") .. title .. " (" .. count .. ")"
+            if sticker then tooltip ..= " · " .. output end
             if style ~= "icons" then
                 table.insert(content, ui.label({ text = title, color = "on_surface", maxLines = 1, maxWidth = width - 130 }))
                 table.insert(content, ui.spacer({ flexGrow = 1 }))
@@ -675,6 +772,11 @@ local function windowGrid()
 end
 
 local function usageCard(title, apps, detail, width)
+    if showingHelp then
+        local text = detail == lastOpened and "Last opened first, based on tracked launches."
+            or "Ranked by the number of tracked launches."
+        return sectionCard(title, sectionTitle(title), helpLine("history", text), width)
+    end
     apps = usage.filterApps(apps, scores)
     local rows = {}
     if #apps == 0 then table.insert(rows, noMatches()) end
@@ -703,7 +805,11 @@ local function shortcutFooter()
             ui.label({ text = action, fontSize = 12, color = "on_surface_variant" }),
         }))
     end
-    if failure then
+    if showingHelp then
+        shortcut("Search", "Filter apps and window titles")
+        shortcut("Enter", "Launch selected app")
+        shortcut("Esc", "Exit help")
+    elseif failure then
         table.insert(items, ui.label({ text = failure, color = "error", fontSize = 13 }))
     else
         shortcut("↑ ↓", "Select")
@@ -722,13 +828,16 @@ render = function()
     lookups, pendingIcons = 0, false
     styleName = usage.preference(profile, "dashboard_style", noctalia.getConfig("dashboard_style"))
     dashboardStyle = styles.get(styleName)
-    local content = { header(dashboard and searchInput()) }
+    if not dashboard then showingHelp = false end
+    local content = { header(dashboard and (showingHelp and toolbarGuide() or searchInput())) }
     if dashboard and #pins > 0 then
         local title = sectionTitle("Pinned", profile.pinIconsOnly, "setPinIconsOnly")
-        table.insert(content, sectionCard("pinned", title, pinGrid()))
+        local body = showingHelp and gridGuide(profile.pinIconsOnly, "Click a favorite to launch it. Use the corner pin to remove it.") or pinGrid()
+        table.insert(content, sectionCard("pinned", title, body))
     end
     if dashboard and #allWindows > 0 then
-        table.insert(content, sectionCard("overview", overviewHeader(), #openWindows > 0 and windowGrid() or noMatches()))
+        local title, guide = overviewHeader()
+        table.insert(content, sectionCard("overview", title, guide or (#openWindows > 0 and windowGrid() or noMatches())))
     end
     if dashboard and (#recent > 0 or #frequent > 0) then
         local cards = {}
@@ -738,7 +847,7 @@ render = function()
         if #frequent > 0 then table.insert(cards, usageCard("Most opened", frequent, openCount, width)) end
         -- Keep a full grid row accessible even with grouped windows on small outputs.
         local visible = math.min(math.max(#recent, #frequent), math.clamp(math.floor((dashboardHeight - 500) / 100), 1, 5))
-        table.insert(content, ui.row({ key = "columns", height = 46 + 36 * visible, gap = 10 }, cards))
+        table.insert(content, ui.row({ key = "columns", height = showingHelp and 82 or 46 + 36 * visible, gap = 10 }, cards))
     end
     if not dashboard or noctalia.getConfig("show_all") or query ~= "" then
         table.insert(content, appList())
@@ -765,6 +874,13 @@ end
 
 function onKey(chord, pressed, repeated)
     if not pressed then return end
+    if showingHelp then
+        if chord == "Escape" and not repeated then
+            showingHelp, confirming = false, false
+            render()
+        end
+        return
+    end
     if chord == "ctrl+shift+p" then
         if not repeated and matches[selected] then togglePin(matches[selected].app) end
         return
@@ -830,8 +946,11 @@ end)
 
 noctalia.state.watch("areas", function(value)
     local before, after = areas[outputName] or {}, value[outputName] or {}
+    local previous = areas
     areas = value
-    if before.width ~= after.width or before.height ~= after.height then refresh() end
+    if before.width ~= after.width or before.height ~= after.height then return refresh() end
+    for name in pairs(previous) do if not areas[name] then return render() end end
+    for name in pairs(areas) do if not previous[name] then return render() end end
 end)
 
 local function loadCatalog(value)
