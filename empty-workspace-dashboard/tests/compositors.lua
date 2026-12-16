@@ -54,6 +54,18 @@ assert(visible() == "1" and #state.windows == 1)
 local cards = usage.windowCards(state.windows, state.workspaces, {})
 assert(cards[1].title == "test" and cards[1].workspace == "5" and cards[1].output == "winit")
 assert(table.concat(niri.focusCommand(cards[1].id), " ") == "niri msg action focus-window --id 3")
+-- A monitor target also brings a window from a hidden workspace on that monitor.
+local destinations = niri.moveTargets(state.workspaces)
+assert(#destinations == 1 and destinations[1].workspace == "1")
+assert(table.concat(niri.moveCommand(cards[1].id, destinations[1].output), " ")
+    == "niri msg action move-window-to-monitor --id 3 winit")
+destinations = niri.moveTargets({
+    { id = "8", output = "DP-1", active = true, focused = false },
+    { id = "9", active = true, focused = false },
+    state.workspaces[1], state.workspaces[2],
+})
+assert(#destinations == 2 and destinations[1].focused and destinations[2].output == "DP-1")
+assert(destinations[2].workspace == "8" and not umbriel.moveTargets)
 send("WorkspaceActivated", { id = 5, focused = true })
 assert(not visible() and not state.workspaces[1].active)
 send("WindowClosed", { id = 3 })

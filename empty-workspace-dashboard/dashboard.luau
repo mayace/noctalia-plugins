@@ -543,15 +543,18 @@ local function pinGrid()
     })
 end
 
-local function focusWindow(id)
-    local started = noctalia.runAsync(compositor.focusCommand(id), function(result)
+local movingId
+
+-- Run the action against the card's ID without first changing focus.
+local function windowAction(command, action)
+    local started = noctalia.runAsync(command, function(result)
         if result.exitCode ~= 0 then
-            failure = "Could not focus window"
+            failure = "Could not " .. action .. " window"
             render()
         end
     end)
     if not started then
-        failure = "Could not start window focus command"
+        failure = "Could not start window " .. action .. " command"
         render()
     end
 end
@@ -738,6 +741,7 @@ local function previewCard(window, title, icon, width)
     }
 end
 
+-- Build rows of application groups and individual window controls.
 local function appendWindowCards(rows, group, columns, width, style, rowHeight)
     local cards = group.cards
     local states
@@ -809,21 +813,39 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
         end
         local canHover = hoverEnabled and not window.members and window.id and window.id ~= ""
         if canHover and hoverId == window.id then hoverCard = window end
-        table.insert(cells, ui.row({
-            key = window.id, width = width, height = rowHeight - 4, gap = 8, align = "center",
+        local input = {
+            key = window.id, width = width, height = rowHeight - 4,
             onHover = canHover and "onWindowHover" or nil,
-            paddingH = style == "icons" and 0 or 10, justify = style == "icons" and "center" or nil,
-            radius = dashboardStyle.radius or 10, border = "on_surface/0.15", borderWidth = 1,
             tooltip = tooltip or (title .. " · " .. window.location),
             onClick = function()
                 if window.members then
                     states[window.id] = not states[window.id]
                     render()
                 else
-                    focusWindow(window.id)
+                    windowAction(compositor.focusCommand(window.id), "focus")
                 end
             end,
-        }, content))
+        }
+        local card = {
+            width = width, height = rowHeight - 4, gap = 8, align = "center",
+            paddingH = style == "icons" and 0 or 10, justify = style == "icons" and "center" or nil,
+            radius = dashboardStyle.radius or 10, border = "on_surface/0.15", borderWidth = 1,
+        }
+        if not passive and not window.members and group.targets and group.targets[1] then
+            -- Only buttons receive right-clicks. Overlay one ghost button on the custom card.
+            input.variant = "ghost"
+            input.tooltip ..= " · Right-click to move"
+            input.onRightClick = function()
+                movingId = window.id
+                render()
+            end
+            table.insert(cells, ui.column({ key = window.id, width = width, height = input.height, gap = -input.height }, {
+                ui.row(card, content), ui.button(input),
+            }))
+        else
+            for key, value in pairs(input) do card[key] = value end
+            table.insert(cells, ui.row(card, content))
+        end
         if #cells == columns or index == #cards then
             table.insert(rows, ui.row({ gap = 6, height = rowHeight }, cells))
             cells = {}
@@ -849,6 +871,38 @@ local function outputColumns(width, style, rowHeight, gridHeight)
     return ui.row({ key = "output-columns", height = windowGridHeight, gap = 6 }, columns)
 end
 
+-- Replace the grid temporarily so the chooser fits even with one visible row.
+local function moveRows(group, window, rowHeight)
+    local cells = {
+        ui.label({ text = "Move: " .. (window.title or window.fallback), maxLines = 1, maxWidth = 190 }),
+        ui.button({ text = "Cancel", controlSize = "sm", onClick = function()
+            movingId = nil
+            render()
+        end }),
+    }
+    local rows = {}
+    for _, target in ipairs(group.targets) do
+        if target.workspace ~= window.workspace then
+            if #cells == 4 then
+                table.insert(rows, ui.row({ height = rowHeight, align = "center", gap = 8 }, cells))
+                cells = {}
+            end
+            table.insert(cells, ui.button({
+                key = target.output, text = target.focused and "Move here" or target.output,
+                variant = target.focused and "primary" or "outline", controlSize = "sm",
+                onClick = function()
+                    movingId = nil
+                    render()
+                    windowAction(compositor.moveCommand(window.id, target.output), "move")
+                end,
+            }))
+        end
+    end
+    table.insert(rows, ui.row({ height = rowHeight, align = "center", gap = 8 }, cells))
+    return rows
+end
+
+-- Size the window grid or move chooser within the dashboard's remaining budget.
 local function windowGrid(layout, minimum, budget)
     local rows = {}
     local available = cardWidth() + 6
@@ -860,6 +914,21 @@ local function windowGrid(layout, minimum, budget)
     local function gridHeight(count, headings)
         return usage.windowGridHeight(count, minimum, maximum, rowHeight, headings,
             budget - WINDOW_SCROLL_INSET) + WINDOW_SCROLL_INSET
+    end
+    if movingId then
+        local group = openWindows[1]
+        if group and group.targets then
+            for _, window in ipairs(group.cards) do
+                if window.id == movingId then
+                    rows = moveRows(group, window, rowHeight)
+                    windowGridHeight = gridHeight(#rows, {})
+                    return ui.column({ key = "window-move", height = windowGridHeight }, {
+                        ui.scroll({ flexGrow = 1 }, rows),
+                    })
+                end
+            end
+        end
+        movingId = nil
     end
     if #openWindows == 0 then
         if minimum == 0 then return noMatches() end
@@ -974,6 +1043,7 @@ render = function()
     local usageHeight = usageRows > 0 and (46 + 36 * usageRows) or 0
     local showApps = not dashboard or noctalia.getConfig("show_all") or query ~= ""
     previewIds, hoverCard, windowGridHeight = {}, nil, 0
+    if not dashboard or showingHelp or #allWindows == 0 then movingId = nil end
     local minimum = noctalia.getConfig("window_min_rows")
     local pinSpace = #pins == 0 and 0 or (dashboardHeight >= 900 and 194 or 130)
     local hoverSpace = dashboardHeight - hoverFooter - 130 - pinSpace
@@ -1047,8 +1117,14 @@ function onFrameTick()
     end
 end
 
+-- Dismiss transient controls before clearing the search.
 function onKey(chord, pressed, repeated)
     if not pressed then return end
+    if movingId and chord == "Escape" then
+        movingId = nil
+        render()
+        return
+    end
     if showingHelp then
         if chord == "Escape" and not repeated then
             showingHelp, confirming = false, false

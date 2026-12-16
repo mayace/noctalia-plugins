@@ -99,12 +99,17 @@ local function syncDefaults()
 end
 syncDefaults()
 
+-- Share the current window groups and available Flat view destinations.
 local function publishWindows()
     local enabled = noctalia.getConfig("show_windows") and profile.layout == "dashboard"
     local cards = enabled and windows and workspaces
         and usage.windowCards(windows, workspaces, identities) or {}
     local layout = usage.preference(profile, "window_layout", layoutDefault())
-    noctalia.state.set("openWindows", usage.windowGroups(cards, layout))
+    local groups = usage.windowGroups(cards, layout)
+    if layout == "flat" and groups[1] and compositor.moveTargets then
+        groups[1].targets = compositor.moveTargets(workspaces)
+    end
+    noctalia.state.set("openWindows", groups)
 end
 
 noctalia.state.watch("overviewPreference", function(request)

@@ -48,6 +48,26 @@ function adapter.focusCommand(id)
     return { "niri", "msg", "action", "focus-window", "--id", tostring(id) }
 end
 
+-- Niri targets the monitor's active workspace, even for a same-monitor move.
+function adapter.moveCommand(id, output)
+    return { "niri", "msg", "action", "move-window-to-monitor", "--id", tostring(id), output }
+end
+
+-- Include empty outputs, which have no cards of their own.
+function adapter.moveTargets(workspaces)
+    local targets = {}
+    for _, ws in ipairs(workspaces) do
+        if ws.active and ws.output and ws.output ~= "" then
+            table.insert(targets, { output = ws.output, workspace = ws.id, focused = ws.focused })
+        end
+    end
+    table.sort(targets, function(a, b)
+        if a.focused ~= b.focused then return a.focused end
+        return a.output < b.output
+    end)
+    return targets
+end
+
 local function windowInfo(window)
     return {
         id = tostring(window.id), workspace = window.workspace_id and tostring(window.workspace_id),

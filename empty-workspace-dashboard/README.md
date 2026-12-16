@@ -76,6 +76,8 @@ Choose **Default open window layout** in plugin settings. **Use previous groupin
 - **Output columns** gives each monitor with windows its own independently scrollable column. If the columns won't fit, the dashboard uses rows without changing your preference.
 - **Output rows** puts each monitor's windows under its own heading in one scrolling list.
 
+On **Niri**, right-click an individual window in **Flat** view to replace the grid with move options. Choose **Move here** to bring the window to the dashboard’s workspace, or select another monitor to send it to that monitor’s active workspace. The current location of the window is omitted. Moving a window here hides the dashboard because the workspace is no longer empty. Choose **Cancel** or press **Esc** (with shortcut support) to return. Expand application groups before moving a window.
+
 Click the **stack button** beside **Open windows** to toggle application grouping in any layout and style. **Flat** groups across all monitors. **Workspace** groups within each workspace. **Output columns** and **Output rows** group within each monitor. Click an application with a count to expand or collapse it. Single windows activate directly.
 
 The stack button beside a workspace or monitor overrides the global choice for that section. **Right-click** it to follow the global choice again. Monitor overrides are shared between rows and columns. Workspace overrides are separate and keyed by connector and workspace ID. The plugin remembers these choices across layout changes and restarts. **Group windows by application by default** sets the initial global choice.
