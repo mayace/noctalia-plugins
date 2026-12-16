@@ -3,7 +3,13 @@ local root = "empty-workspace-dashboard/"
 local targets = dofile(root .. "visibility.luau")
 local usage = dofile(root .. "usage.luau")
 local niri = dofile(root .. "niri.luau")
+local deck = "/opt/umbriel-deck/bin/umbriel"
+noctalia = { commandExists = function() return false end }
 local umbriel = dofile(root .. "umbriel.luau")
+noctalia.commandExists = function(path) return path == deck end
+local custom = dofile(root .. "umbriel.luau")
+assert(custom.focusCommand("abc")[1] == deck)
+assert(custom.moveCommand("abc", { index = 1, output = "DP-1" })[1] == deck)
 local send, state, areas, delayed
 local mode = "focused"
 local outputs = { { name = "winit", width = 1260, height = 700 } }
@@ -143,16 +149,16 @@ assert(areas.winit.height == 560)
 local enabled = false
 local function enableMoves() enabled = true end
 umbriel.checkMoves(enableMoves) -- missing CLI
-local completion = ""
+local completion, cli = "", "umbriel"
 noctalia.runAsync = function(argv, finish)
-    assert(table.concat(argv, " ") == "umbriel complete -- msg window-move-to-workspace-silent --window")
+    assert(table.concat(argv, " ") == cli .. " complete -- msg window-move-to-workspace-silent --window")
     finish({ exitCode = 0, stdout = completion })
     return true
 end
 umbriel.checkMoves(enableMoves) -- stock CLI
 assert(not enabled)
-completion = "--window\ttarget window\n"
-umbriel.checkMoves(enableMoves)
+completion, cli = "--window\ttarget window\n", deck
+custom.checkMoves(enableMoves)
 assert(enabled)
 local eligible = usage.windowCards({
     { id = "a", workspace = "u", scratchpad = "" },

@@ -1,21 +1,26 @@
 local adapter = {}
 
+-- The Deck session may still put the stock CLI first on PATH.
+local deck = "/opt/umbriel-deck/bin/umbriel"
+local cli = noctalia.commandExists(deck) and deck or "umbriel"
+
+-- Focus by ID using the same CLI that was probed for moves.
 function adapter.focusCommand(id)
-    return { "umbriel", "msg", "window-focus", id }
+    return { cli, "msg", "window-focus", id }
 end
 
 local moveAction = "window-move-to-workspace-silent"
 
 -- Probe the installed CLI without sending a move to the compositor.
 function adapter.checkMoves(enable)
-    noctalia.runAsync({ "umbriel", "complete", "--", "msg", moveAction, "--window" }, function(result)
+    noctalia.runAsync({ cli, "complete", "--", "msg", moveAction, "--window" }, function(result)
         if result.exitCode == 0 and result.stdout:match("^%-%-window%s") then enable() end
     end)
 end
 
 -- Umbriel uses the active workspace's output-local, one-based index.
 function adapter.moveCommand(id, target)
-    return { "umbriel", "msg", moveAction, "--index", tostring(target.index),
+    return { cli, "msg", moveAction, "--index", tostring(target.index),
         "--output", target.output, "--window", id }
 end
 

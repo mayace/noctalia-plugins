@@ -12,7 +12,7 @@ A keyboard-first application launcher for Umbriel and Niri. By default the dashb
 
 The plugin detects the compositor automatically. No custom Noctalia build is needed for Niri.
 
-- **Umbriel:** Supports all visibility modes, desktop widget editor detection and optional previews. Right-click moves require `window-move-to-workspace-silent --window` in both the running compositor and the `umbriel` CLI on Noctalia’s `PATH`. The plugin checks CLI support at startup. If unavailable, left-click focus still works.
+- **Umbriel:** Supports all visibility modes, desktop widget editor detection and optional previews. Right-click moves require `window-move-to-workspace-silent --window` in both the running compositor and the CLI. At startup, the plugin prefers `/opt/umbriel-deck/bin/umbriel` when executable, otherwise uses `umbriel` on Noctalia’s `PATH`, and checks the selected CLI for move support. If unavailable, left-click focus still works.
 - **Niri:** Supports all visibility modes. Keep `niri` on `PATH` for window focusing and layer checks. While a dashboard could be visible, the plugin checks `niri msg -j layers` once a second for the widget editor and Noctalia bars. Workspace and window changes are event-driven. Preview support depends on the Niri build.
 - **Other compositors:** The service stays inactive. Hyprland exposes changes but no initial snapshot through Noctalia’s plugin API. Sway has no event stream through this API in the tested build.
 
