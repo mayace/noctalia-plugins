@@ -86,6 +86,22 @@ function usage.identities(apps)
     return ids
 end
 
+-- Include empty monitors and put the dashboard's workspace first.
+function usage.moveTargets(workspaces)
+    local targets = {}
+    for _, ws in ipairs(workspaces) do
+        if ws.active and ws.output and ws.output ~= "" and ws.index then
+            table.insert(targets, { output = ws.output, workspace = ws.id, focused = ws.focused, index = ws.index })
+        end
+    end
+    table.sort(targets, function(a, b)
+        if a.focused ~= b.focused then return a.focused end
+        return a.output < b.output
+    end)
+    return targets
+end
+
+-- Resolve window identities and workspace metadata for the dashboard.
 function usage.windowCards(windows, workspaces, identities)
     local spaces, cards = {}, {}
     for _, ws in ipairs(workspaces) do spaces[ws.id] = ws end
@@ -97,6 +113,9 @@ function usage.windowCards(windows, workspaces, identities)
         if not output or output == "" then output = (ws and ws.output) or "Other windows" end
         table.insert(cards, {
             id = window.id, app = identities[normalize(appId)] or nil,
+            -- Umbriel rejects explicit moves for windows outside normal workspace placement.
+            movable = ws ~= nil and not window.pinned and not window.minimized
+                and (not window.scratchpad or window.scratchpad == ""),
             appId = appId ~= "" and appId or nil,
             title = window.title ~= "" and window.title or nil,
             fallback = appId ~= "" and appId or "Untitled window",

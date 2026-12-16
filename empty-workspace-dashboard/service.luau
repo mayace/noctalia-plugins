@@ -99,6 +99,8 @@ local function syncDefaults()
 end
 syncDefaults()
 
+local movesEnabled = compositor.checkMoves == nil
+
 -- Share the current window groups and available Flat view destinations.
 local function publishWindows()
     local enabled = noctalia.getConfig("show_windows") and profile.layout == "dashboard"
@@ -106,10 +108,18 @@ local function publishWindows()
         and usage.windowCards(windows, workspaces, identities) or {}
     local layout = usage.preference(profile, "window_layout", layoutDefault())
     local groups = usage.windowGroups(cards, layout)
-    if layout == "flat" and groups[1] and compositor.moveTargets then
-        groups[1].targets = compositor.moveTargets(workspaces)
+    if layout == "flat" and groups[1] and movesEnabled then
+        groups[1].targets = usage.moveTargets(workspaces)
     end
     noctalia.state.set("openWindows", groups)
+end
+
+-- Keep focus-only behavior until optional move support is confirmed.
+if compositor.checkMoves then
+    compositor.checkMoves(function()
+        movesEnabled = true
+        publishWindows()
+    end)
 end
 
 noctalia.state.watch("overviewPreference", function(request)

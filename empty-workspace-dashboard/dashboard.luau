@@ -831,7 +831,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
             paddingH = style == "icons" and 0 or 10, justify = style == "icons" and "center" or nil,
             radius = dashboardStyle.radius or 10, border = "on_surface/0.15", borderWidth = 1,
         }
-        if not passive and not window.members and group.targets and group.targets[1] then
+        if not passive and window.movable and not window.members and group.targets and group.targets[1] then
             -- Only buttons receive right-clicks. Overlay one ghost button on the custom card.
             input.variant = "ghost"
             input.tooltip ..= " · Right-click to move"
@@ -893,7 +893,7 @@ local function moveRows(group, window, rowHeight)
                 onClick = function()
                     movingId = nil
                     render()
-                    windowAction(compositor.moveCommand(window.id, target.output), "move")
+                    windowAction(compositor.moveCommand(window.id, target), "move")
                 end,
             }))
         end
@@ -919,7 +919,7 @@ local function windowGrid(layout, minimum, budget)
         local group = openWindows[1]
         if group and group.targets then
             for _, window in ipairs(group.cards) do
-                if window.id == movingId then
+                if window.id == movingId and window.movable then
                     rows = moveRows(group, window, rowHeight)
                     windowGridHeight = gridHeight(#rows, {})
                     return ui.column({ key = "window-move", height = windowGridHeight }, {

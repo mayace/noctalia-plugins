@@ -12,7 +12,7 @@ A keyboard-first application launcher for Umbriel and Niri. By default the dashb
 
 The plugin detects the compositor automatically. No custom Noctalia build is needed for Niri.
 
-- **Umbriel:** Supports all visibility modes, desktop widget editor detection and optional previews.
+- **Umbriel:** Supports all visibility modes, desktop widget editor detection and optional previews. Right-click moves require `window-move-to-workspace-silent --window` in both the running compositor and the `umbriel` CLI on Noctalia’s `PATH`. The plugin checks CLI support at startup. If unavailable, left-click focus still works.
 - **Niri:** Supports all visibility modes. Keep `niri` on `PATH` for window focusing and layer checks. While a dashboard could be visible, the plugin checks `niri msg -j layers` once a second for the widget editor and Noctalia bars. Workspace and window changes are event-driven. Preview support depends on the Niri build.
 - **Other compositors:** The service stays inactive. Hyprland exposes changes but no initial snapshot through Noctalia’s plugin API. Sway has no event stream through this API in the tested build.
 
@@ -76,7 +76,7 @@ Choose **Default open window layout** in plugin settings. **Use previous groupin
 - **Output columns** gives each monitor with windows its own independently scrollable column. If the columns won't fit, the dashboard uses rows without changing your preference.
 - **Output rows** puts each monitor's windows under its own heading in one scrolling list.
 
-On **Niri**, right-click an individual window in **Flat** view to replace the grid with move options. Choose **Move here** to bring the window to the dashboard’s workspace, or select another monitor to send it to that monitor’s active workspace. The current location of the window is omitted. Moving a window here hides the dashboard because the workspace is no longer empty. Choose **Cancel** or press **Esc** (with shortcut support) to return. Expand application groups before moving a window.
+On **Niri** or a supported **Umbriel** build, right-click an individual window in **Flat** view to replace the grid with move options. Choose **Move here** to bring the window to the dashboard’s workspace, or select another monitor to send it to that monitor’s active workspace. The current location of the window is omitted. Moving a window here hides the dashboard because the workspace is no longer empty. Choose **Cancel** or press **Esc** (with shortcut support) to return. Expand application groups before moving a window. Umbriel excludes pinned, minimized, scratchpad and unassigned windows from moves.
 
 Click the **stack button** beside **Open windows** to toggle application grouping in any layout and style. **Flat** groups across all monitors. **Workspace** groups within each workspace. **Output columns** and **Output rows** group within each monitor. Click an application with a count to expand or collapse it. Single windows activate directly.
 

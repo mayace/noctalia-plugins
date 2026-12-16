@@ -55,17 +55,19 @@ local cards = usage.windowCards(state.windows, state.workspaces, {})
 assert(cards[1].title == "test" and cards[1].workspace == "5" and cards[1].output == "winit")
 assert(table.concat(niri.focusCommand(cards[1].id), " ") == "niri msg action focus-window --id 3")
 -- A monitor target also brings a window from a hidden workspace on that monitor.
-local destinations = niri.moveTargets(state.workspaces)
+local destinations = usage.moveTargets(state.workspaces)
 assert(#destinations == 1 and destinations[1].workspace == "1")
-assert(table.concat(niri.moveCommand(cards[1].id, destinations[1].output), " ")
+assert(table.concat(niri.moveCommand(cards[1].id, destinations[1]), " ")
     == "niri msg action move-window-to-monitor --id 3 winit")
-destinations = niri.moveTargets({
-    { id = "8", output = "DP-1", active = true, focused = false },
+destinations = usage.moveTargets({
+    { id = "8", index = 3, output = "DP-1", active = true, focused = false },
     { id = "9", active = true, focused = false },
     state.workspaces[1], state.workspaces[2],
 })
 assert(#destinations == 2 and destinations[1].focused and destinations[2].output == "DP-1")
-assert(destinations[2].workspace == "8" and not umbriel.moveTargets)
+assert(destinations[2].workspace == "8" and cards[1].movable)
+assert(table.concat(umbriel.moveCommand("abc", destinations[2]), " ")
+    == "umbriel msg window-move-to-workspace-silent --index 3 --output DP-1 --window abc")
 send("WorkspaceActivated", { id = 5, focused = true })
 assert(not visible() and not state.workspaces[1].active)
 send("WindowClosed", { id = 3 })
@@ -137,6 +139,30 @@ workspaces()
 send("WindowsChanged", { windows = {} })
 check("1")
 assert(areas.winit.height == 560)
+
+local enabled = false
+local function enableMoves() enabled = true end
+umbriel.checkMoves(enableMoves) -- missing CLI
+local completion = ""
+noctalia.runAsync = function(argv, finish)
+    assert(table.concat(argv, " ") == "umbriel complete -- msg window-move-to-workspace-silent --window")
+    finish({ exitCode = 0, stdout = completion })
+    return true
+end
+umbriel.checkMoves(enableMoves) -- stock CLI
+assert(not enabled)
+completion = "--window\ttarget window\n"
+umbriel.checkMoves(enableMoves)
+assert(enabled)
+local eligible = usage.windowCards({
+    { id = "a", workspace = "u", scratchpad = "" },
+    { id = "b", workspace = "u", pinned = true },
+    { id = "c", workspace = "u", minimized = true },
+    { id = "d", workspace = "u", scratchpad = "notes" },
+    { id = "e", workspace = "" },
+}, { { id = "u", index = 1, output = "DP-1" } }, {})
+assert(eligible[1].movable)
+for i = 2, #eligible do assert(not eligible[i].movable) end
 
 umbriel.subscribe(update)
 send("workspaces", { { id = "u", output = "DP-1", occupied = false, window_count = 0, focused = true, active = true } })
