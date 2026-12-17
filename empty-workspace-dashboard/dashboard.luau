@@ -802,6 +802,17 @@ local function previewCard(window, title, icon, width)
     }
 end
 
+-- Use the same payload and lifecycle for whole cards and separate handles.
+local function windowDragSource(input, children)
+    input.dragType = dragType
+    input.payload = input.key
+    if not noctalia.getConfig("always_show_drop_targets") then
+        input.onDragStart = "onWindowDragStart"
+        input.onDragEnd = "onWindowDragEnd"
+    end
+    return ui.dragSource(input, children)
+end
+
 -- Build rows of application groups and individual window controls.
 local function appendWindowCards(rows, group, columns, width, style, rowHeight)
     local cards = group.cards
@@ -813,16 +824,17 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
         cards = usage.applicationCards(cards, states)
     end
     local drag = canDrag(group)
+    local handles = drag and noctalia.getConfig("use_drag_handles")
     local stickers = style == "icons" and not group.label and outputStickers()
     if style == "icons" then
         local cellWidth = states and 74 or (stickers and 54 or 40)
-        if drag then cellWidth += GRIP end
+        if handles then cellWidth += GRIP end
         columns = math.max(1, math.floor((width + 6) / (cellWidth + 6)))
         width = cellWidth
     end
     local cells = {}
     for index, window in ipairs(cards) do
-        local grip = drag and window.movable and not window.members
+        local grip = handles and window.movable and not window.members
         local bodyWidth = grip and width - GRIP or width
         local app = byId[window.app]
         local title = window.title or (app and app.name) or window.fallback
@@ -897,28 +909,32 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
             radius = dashboardStyle.radius or 10, border = "on_surface/0.15", borderWidth = 1,
         }
         if not passive and window.movable and not window.members and group.targets and group.targets[1] then
-            -- Only buttons receive right-clicks. Overlay one ghost button on the custom card.
-            input.variant = "ghost"
             input.tooltip ..= " · Right-click to move"
             input.onRightClick = function()
                 movingId = window.id
                 render()
             end
-            local body = ui.column({ key = window.id, width = bodyWidth, height = input.height, gap = -input.height }, {
-                ui.row(card, content), ui.button(input),
-            })
-            -- Drag sources consume pointer input. Keep the button separate for hover and right-click.
-            if grip then
-                local dynamic = not noctalia.getConfig("always_show_drop_targets")
-                body = ui.row({ key = window.id, width = width, height = input.height }, {
-                    body, ui.dragSource({
-                        key = "drag:" .. window.id, dragType = dragType, payload = window.id, previewAncestor = 1,
-                        width = GRIP, height = input.height, align = "center", justify = "center",
-                        tooltip = "Drag to a destination in Open windows", onClick = input.onClick,
-                        onDragStart = dynamic and "onWindowDragStart" or nil,
-                        onDragEnd = dynamic and "onWindowDragEnd" or nil,
-                    }, { ui.glyph({ name = "menu-2", size = 16, color = "on_surface_variant" }) }),
+            local body
+            if drag and not grip then
+                -- The source owns all input, including the card's only tab stop.
+                input.focusable = true
+                input.tooltip ..= " · Drag to move"
+                body = windowDragSource(input, { ui.row(card, content) })
+            else
+                -- Older drag sources cannot handle right-click or hover themselves.
+                input.variant = "ghost"
+                body = ui.column({ key = grip and "body:" .. window.id or window.id, width = bodyWidth, height = input.height, gap = -input.height }, {
+                    ui.row(card, content), ui.button(input),
                 })
+                if grip then
+                    body = ui.row({ key = window.id, width = width, height = input.height }, {
+                        body, windowDragSource({
+                            key = window.id, previewAncestor = 1, width = GRIP, height = input.height,
+                            align = "center", justify = "center", onClick = input.onClick,
+                            tooltip = "Drag to a destination in Open windows",
+                        }, { ui.glyph({ name = "menu-2", size = 16, color = "on_surface_variant" }) }),
+                    })
+                end
             end
             table.insert(cells, body)
         else

@@ -80,7 +80,9 @@ On **Niri** or a supported **Umbriel** build, right-click an individual window i
 
 **Drag and drop (Umbriel only):** Enable **Drag windows in Flat view (Umbriel)** in plugin settings. This is off by default because it requires both Umbriel’s move-by-ID support and a Noctalia build with `ui.dragSource` and `ui.dropZone` enabled on plugin layers. The keyboard patch alone is not enough.
 
-In **Flat** view, start dragging the handle on the right edge of an individual window. The **Open windows** toolbar temporarily switches to **Move window**. Drop on **Drop here** or a monitor name, or release elsewhere to cancel. The toolbar returns when the drag ends. Targets stay inside the focused dashboard; you don’t drag across physical screens. Click or right-click the card itself as usual. Expand grouped applications first.
+In **Flat** view, drag anywhere on an individual window card, including the icon. The **Open windows** toolbar temporarily switches to **Move window**. Drop on **Drop here** or a monitor name, or release elsewhere to cancel. The toolbar returns when the drag ends. Targets stay inside the focused dashboard; you don’t drag across physical screens. Click or right-click the card itself as usual. Expand grouped applications first.
+
+Enable **Use separate drag handles** to drag only from the handle on the right edge of each card. This leaves the rest of the card available for clicking and hovering. Use this option on older builds that lack `onRightClick`, `onHover` and `focusable` support on `ui.dragSource`.
 
 Dynamic targets require `onDragStart` and `onDragEnd` support on `ui.dragSource`. On older custom builds with layer drag and drop but no lifecycle callbacks, enable **Always show drop targets** to keep smaller destinations beside the toolbar buttons.
 

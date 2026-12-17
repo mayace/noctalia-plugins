@@ -103,6 +103,14 @@ default = false
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
+key = "use_drag_handles"
+type = "bool"
+label_key = "settings.use_drag_handles"
+description_key = "settings.use_drag_handles_description"
+default = false
+visible_when = { key = "drag_windows", values = ["true"] }
+
+[[setting]]
 key = "always_show_drop_targets"
 type = "bool"
 label_key = "settings.always_show_drop_targets"
