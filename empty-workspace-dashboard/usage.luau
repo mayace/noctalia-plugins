@@ -101,6 +101,19 @@ function usage.moveTargets(workspaces)
     return targets
 end
 
+-- Resolve against the latest filtered snapshot, not an index captured before a drag.
+function usage.moveDestination(group, id, workspace)
+    if not group or not group.targets then return nil end
+    for _, card in ipairs(group.cards) do
+        if card.id == id and card.movable and card.workspace ~= workspace then
+            for _, target in ipairs(group.targets) do
+                if target.workspace == workspace then return target end
+            end
+        end
+    end
+    return nil
+end
+
 -- Resolve window identities and workspace metadata for the dashboard.
 function usage.windowCards(windows, workspaces, identities)
     local spaces, cards = {}, {}

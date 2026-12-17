@@ -95,6 +95,22 @@ max = 10
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
+key = "drag_windows"
+type = "bool"
+label_key = "settings.drag_windows"
+description_key = "settings.drag_windows_description"
+default = false
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "always_show_drop_targets"
+type = "bool"
+label_key = "settings.always_show_drop_targets"
+description_key = "settings.always_show_drop_targets_description"
+default = false
+visible_when = { key = "drag_windows", values = ["true"] }
+
+[[setting]]
 key = "hover_previews"
 type = "bool"
 label_key = "settings.hover_previews"

@@ -170,6 +170,17 @@ local eligible = usage.windowCards({
 assert(eligible[1].movable)
 for i = 2, #eligible do assert(not eligible[i].movable) end
 
+-- Resolve drops by stable IDs even if workspace indices change during the drag.
+local destination = { workspace = "v", output = "DP-2", index = 2 }
+local group = { cards = eligible, targets = { destination, { workspace = "u" } } }
+destination.index = 3
+assert(usage.moveDestination(group, "a", "v").index == 3)
+assert(not usage.moveDestination(group, "a", "u")) -- already there
+assert(not usage.moveDestination(group, "b", "v")) -- no longer movable
+assert(not usage.moveDestination(group, "closed", "v"))
+assert(not usage.moveDestination(group, "a", "removed"))
+assert(not usage.moveDestination(nil, "a", "v"))
+
 umbriel.subscribe(update)
 send("workspaces", { { id = "u", output = "DP-1", occupied = false, window_count = 0, focused = true, active = true } })
 send("windows", {})

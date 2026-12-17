@@ -604,9 +604,70 @@ local function windowLayout()
     return usage.preference(profile, "window_layout", default)
 end
 
+local GRIP = 24
+local dragType = "dashboard-window"
+
+-- Layer drag support is a custom Noctalia feature without a runtime capability flag.
+local function canDrag(group)
+    return not passive and not movingId and not showingHelp and group and group.targets and group.targets[1]
+        and noctalia.compositor.name() == "umbriel" and noctalia.getConfig("drag_windows")
+end
+
+-- Both the chooser and drops resolve workspace IDs again before issuing the move.
+local function moveWindow(id, workspace)
+    local target = usage.moveDestination(openWindows[1], id, workspace)
+    if movingId then
+        movingId = nil
+        render()
+    end
+    if target then windowAction(compositor.moveCommand(id, target), "move") end
+end
+
+local draggingId
+
+-- Only change the header so the source stays mounted and retains pointer capture.
+local function onWindowDragStart(id)
+    if not canDrag(openWindows[1]) then return end
+    draggingId = id
+    render()
+end
+
+-- A named handler survives re-renders, including removal of the dragged card.
+local function onWindowDragEnd(id)
+    if draggingId ~= id then return end
+    draggingId = nil
+    render()
+end
+
+-- During a drag the destinations can use the space normally taken by toolbar buttons.
+local function dropTargets(group)
+    local zones = {}
+    local available = cardWidth() - (draggingId and 160 or 580)
+    local width = math.min(draggingId and 280 or 120, math.floor(available / #group.targets) - 4)
+    for _, target in ipairs(group.targets) do
+        table.insert(zones, ui.dropZone({
+            key = target.workspace, accepts = { dragType }, value = target.workspace, onDrop = moveWindow,
+            width = width, height = draggingId and 32 or 28, align = "center", justify = "center",
+            radius = 7, border = "primary/0.55", borderWidth = 1, fill = "primary/0.08",
+        }, { ui.label({ text = target.focused and "Drop here" or target.output,
+            maxWidth = width - 6, maxLines = 1, fontSize = 12, color = "primary" }) }))
+    end
+    return ui.row({ flexGrow = 1, gap = 4, justify = "center" }, zones)
+end
+
+-- Build the overview controls and optional help content.
 local function overviewHeader(layout)
     local count = 0
     for _, group in ipairs(openWindows) do count += #group.cards end
+    local group = openWindows[1]
+    local middle = styles.rule(dashboardStyle)
+    if canDrag(group) then
+        if draggingId then
+            return ui.row({ align = "center", gap = 8 }, { heading("Move window"), dropTargets(group) })
+        elseif noctalia.getConfig("always_show_drop_targets") then
+            middle = dropTargets(group)
+        end
+    end
     local controls = {}
     local function segment()
         return ui.row({ align = "center", gap = 2, paddingH = 3, radius = 9, fill = dashboardStyle.segment }, controls)
@@ -637,7 +698,7 @@ local function overviewHeader(layout)
     option("window_style", style, "details", "list-details", "Show titles with location or app details")
     option("window_style", style, "preview", "photo", "Preview window snapshots with grim")
     local header = ui.row({ align = "center", gap = 8 }, {
-        windowHeading("Open windows", count), groupingButton({}), styles.rule(dashboardStyle),
+        windowHeading("Open windows", count), groupingButton({}), middle,
         layouts, segment(),
     })
     if not showingHelp then return header end
@@ -751,14 +812,18 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
         expanded[key] = states
         cards = usage.applicationCards(cards, states)
     end
+    local drag = canDrag(group)
     local stickers = style == "icons" and not group.label and outputStickers()
     if style == "icons" then
         local cellWidth = states and 74 or (stickers and 54 or 40)
+        if drag then cellWidth += GRIP end
         columns = math.max(1, math.floor((width + 6) / (cellWidth + 6)))
         width = cellWidth
     end
     local cells = {}
     for index, window in ipairs(cards) do
+        local grip = drag and window.movable and not window.members
+        local bodyWidth = grip and width - GRIP or width
         local app = byId[window.app]
         local title = window.title or (app and app.name) or window.fallback
         local icon = appIcon(app, "on_surface", style == "compact" and 20 or 28)
@@ -787,7 +852,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
             end
             table.insert(content, ui.label({ text = count, fontSize = 12, color = "primary" }))
         elseif style == "preview" then
-            content = previewCard(window, title, icon, width)
+            content = previewCard(window, title, icon, bodyWidth)
         elseif style ~= "icons" then
             local caption, detail = title, nil
             local workspace = window.workspaceLabel and ("WS " .. window.workspaceLabel)
@@ -803,10 +868,10 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
                     if detail == title then detail = nil end
                 end
             end
-            local text = { ui.label({ text = caption, maxLines = 1, maxWidth = width - 60, color = "on_surface" }) }
+            local text = { ui.label({ text = caption, maxLines = 1, maxWidth = bodyWidth - 60, color = "on_surface" }) }
             if detail then
                 table.insert(text, ui.label({
-                    text = detail, maxLines = 1, maxWidth = width - 60, fontSize = 12, color = "on_surface_variant",
+                    text = detail, maxLines = 1, maxWidth = bodyWidth - 60, fontSize = 12, color = "on_surface_variant",
                 }))
             end
             table.insert(content, ui.column({ gap = 2 }, text))
@@ -814,7 +879,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
         local canHover = hoverEnabled and not window.members and window.id and window.id ~= ""
         if canHover and hoverId == window.id then hoverCard = window end
         local input = {
-            key = window.id, width = width, height = rowHeight - 4,
+            key = window.id, width = bodyWidth, height = rowHeight - 4,
             onHover = canHover and "onWindowHover" or nil,
             tooltip = tooltip or (title .. " · " .. window.location),
             onClick = function()
@@ -827,7 +892,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
             end,
         }
         local card = {
-            width = width, height = rowHeight - 4, gap = 8, align = "center",
+            width = bodyWidth, height = rowHeight - 4, gap = 8, align = "center",
             paddingH = style == "icons" and 0 or 10, justify = style == "icons" and "center" or nil,
             radius = dashboardStyle.radius or 10, border = "on_surface/0.15", borderWidth = 1,
         }
@@ -839,9 +904,23 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
                 movingId = window.id
                 render()
             end
-            table.insert(cells, ui.column({ key = window.id, width = width, height = input.height, gap = -input.height }, {
+            local body = ui.column({ key = window.id, width = bodyWidth, height = input.height, gap = -input.height }, {
                 ui.row(card, content), ui.button(input),
-            }))
+            })
+            -- Drag sources consume pointer input. Keep the button separate for hover and right-click.
+            if grip then
+                local dynamic = not noctalia.getConfig("always_show_drop_targets")
+                body = ui.row({ key = window.id, width = width, height = input.height }, {
+                    body, ui.dragSource({
+                        key = "drag:" .. window.id, dragType = dragType, payload = window.id, previewAncestor = 1,
+                        width = GRIP, height = input.height, align = "center", justify = "center",
+                        tooltip = "Drag to a destination in Open windows", onClick = input.onClick,
+                        onDragStart = dynamic and "onWindowDragStart" or nil,
+                        onDragEnd = dynamic and "onWindowDragEnd" or nil,
+                    }, { ui.glyph({ name = "menu-2", size = 16, color = "on_surface_variant" }) }),
+                })
+            end
+            table.insert(cells, body)
         else
             for key, value in pairs(input) do card[key] = value end
             table.insert(cells, ui.row(card, content))
@@ -890,11 +969,7 @@ local function moveRows(group, window, rowHeight)
             table.insert(cells, ui.button({
                 key = target.output, text = target.focused and "Move here" or target.output,
                 variant = target.focused and "primary" or "outline", controlSize = "sm",
-                onClick = function()
-                    movingId = nil
-                    render()
-                    windowAction(compositor.moveCommand(window.id, target), "move")
-                end,
+                onClick = function() moveWindow(window.id, target.workspace) end,
             }))
         end
     end
@@ -1249,4 +1324,5 @@ end
 return {
     start = start, onFrameTick = onFrameTick, onConfigChanged = onConfigChanged,
     onKey = onKey, onPinHover = onPinHover, onWindowHover = onWindowHover,
+    onWindowDragStart = onWindowDragStart, onWindowDragEnd = onWindowDragEnd,
 }

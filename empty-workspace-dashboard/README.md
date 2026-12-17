@@ -78,6 +78,12 @@ Choose **Default open window layout** in plugin settings. **Use previous groupin
 
 On **Niri** or a supported **Umbriel** build, right-click an individual window in **Flat** view to replace the grid with move options. Choose **Move here** to bring the window to the dashboard’s workspace, or select another monitor to send it to that monitor’s active workspace. The current location of the window is omitted. Moving a window here hides the dashboard because the workspace is no longer empty. Choose **Cancel** or press **Esc** (with shortcut support) to return. Expand application groups before moving a window. Umbriel excludes pinned, minimized, scratchpad and unassigned windows from moves.
 
+**Drag and drop (Umbriel only):** Enable **Drag windows in Flat view (Umbriel)** in plugin settings. This is off by default because it requires both Umbriel’s move-by-ID support and a Noctalia build with `ui.dragSource` and `ui.dropZone` enabled on plugin layers. The keyboard patch alone is not enough.
+
+In **Flat** view, start dragging the handle on the right edge of an individual window. The **Open windows** toolbar temporarily switches to **Move window**. Drop on **Drop here** or a monitor name, or release elsewhere to cancel. The toolbar returns when the drag ends. Targets stay inside the focused dashboard; you don’t drag across physical screens. Click or right-click the card itself as usual. Expand grouped applications first.
+
+Dynamic targets require `onDragStart` and `onDragEnd` support on `ui.dragSource`. On older custom builds with layer drag and drop but no lifecycle callbacks, enable **Always show drop targets** to keep smaller destinations beside the toolbar buttons.
+
 Click the **stack button** beside **Open windows** to toggle application grouping in any layout and style. **Flat** groups across all monitors. **Workspace** groups within each workspace. **Output columns** and **Output rows** group within each monitor. Click an application with a count to expand or collapse it. Single windows activate directly.
 
 The stack button beside a workspace or monitor overrides the global choice for that section. **Right-click** it to follow the global choice again. Monitor overrides are shared between rows and columns. Workspace overrides are separate and keyed by connector and workspace ID. The plugin remembers these choices across layout changes and restarts. **Group windows by application by default** sets the initial global choice.
