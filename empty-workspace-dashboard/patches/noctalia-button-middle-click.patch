@@ -1,0 +1,181 @@
+diff --git a/lib/ui/controls/button.cpp b/lib/ui/controls/button.cpp
+index 9832705..f9b365b 100644
+--- a/lib/ui/controls/button.cpp
++++ b/lib/ui/controls/button.cpp
+@@ -228,6 +228,8 @@ Button::Button() {
+       } else {
+         m_onRightClick();
+       }
++    } else if (data.button == BTN_MIDDLE && m_onMiddleClick) {
++      m_onMiddleClick();
+     } else if (data.button == BTN_LEFT && m_onClick) {
+       m_onClick();
+     }
+@@ -334,27 +336,36 @@ void Button::setOnClick(std::function<void()> callback) {
+   refreshInputAreaEnabled();
+ }
+ 
+-void Button::setOnRightClick(std::function<void()> callback) {
+-  m_onRightClick = std::move(callback);
++// Recompute the whole mask so changing one callback never drops another button.
++void Button::refreshClickButtons() {
+   if (m_inputArea != nullptr) {
+-    m_inputArea->setAcceptedButtons(
+-        m_onRightClick ? InputArea::buttonMask({BTN_LEFT, BTN_RIGHT}) : InputArea::buttonMask(BTN_LEFT)
+-    );
++    auto buttons = InputArea::buttonMask(BTN_LEFT);
++    if (m_onRightClick || m_onRightClickWithPointer) {
++      buttons |= InputArea::buttonMask(BTN_RIGHT);
++    }
++    if (m_onMiddleClick) {
++      buttons |= InputArea::buttonMask(BTN_MIDDLE);
++    }
++    m_inputArea->setAcceptedButtons(buttons);
+   }
+   refreshInputAreaEnabled();
+ }
+ 
++void Button::setOnMiddleClick(std::function<void()> callback) {
++  m_onMiddleClick = std::move(callback);
++  refreshClickButtons();
++}
++
++void Button::setOnRightClick(std::function<void()> callback) {
++  m_onRightClick = std::move(callback);
++  refreshClickButtons();
++}
++
+ void Button::setOnRightClickWithPointer(
+     std::function<void(float sceneX, float sceneY, std::uint32_t serial, std::uint32_t time)> callback
+ ) {
+   m_onRightClickWithPointer = std::move(callback);
+-  if (m_inputArea != nullptr) {
+-    m_inputArea->setAcceptedButtons(
+-        (m_onRightClick || m_onRightClickWithPointer) ? InputArea::buttonMask({BTN_LEFT, BTN_RIGHT})
+-                                                      : InputArea::buttonMask(BTN_LEFT)
+-    );
+-  }
+-  refreshInputAreaEnabled();
++  refreshClickButtons();
+ }
+ 
+ void Button::setOnPress(std::function<void(float, float, bool)> callback) {
+@@ -565,6 +576,7 @@ void Button::refreshInputAreaEnabled() {
+             || static_cast<bool>(m_onPress)
+             || static_cast<bool>(m_onEnter)
+             || static_cast<bool>(m_onLeave)
++            || static_cast<bool>(m_onMiddleClick)
+             || static_cast<bool>(m_onRightClick)
+             || static_cast<bool>(m_onRightClickWithPointer))
+     );
+diff --git a/lib/ui/controls/button.h b/lib/ui/controls/button.h
+index 7659c54..6418b76 100644
+--- a/lib/ui/controls/button.h
++++ b/lib/ui/controls/button.h
+@@ -72,6 +72,8 @@ public:
+   void setCustomPalette(ButtonPalette customPalette);
+   void setSurfaceOpacity(float opacity);
+   void setOnClick(std::function<void()> callback);
++  // Empty callbacks release middle clicks to the enclosing control.
++  void setOnMiddleClick(std::function<void()> callback);
+   void setOnRightClick(std::function<void()> callback);
+   void setOnRightClickWithPointer(
+       std::function<void(float sceneX, float sceneY, std::uint32_t serial, std::uint32_t time)> callback
+@@ -112,6 +114,7 @@ public:
+   static ButtonPalette defaultPalette(ButtonVariant variant);
+ 
+ private:
++  void refreshClickButtons();
+   void refreshInputAreaEnabled();
+   void ensureLabel();
+   void ensureGlyph();
+@@ -144,6 +147,7 @@ private:
+   InputArea* m_inputArea = nullptr;
+   std::uint32_t m_animId = 0;
+   std::function<void()> m_onClick;
++  std::function<void()> m_onMiddleClick;
+   std::function<void()> m_onRightClick;
+   std::function<void(float, float, std::uint32_t, std::uint32_t)> m_onRightClickWithPointer;
+   std::function<void(float, float, bool)> m_onPress;
+diff --git a/src/scripting/luau_host.cpp b/src/scripting/luau_host.cpp
+index f1563ca..8369eb8 100644
+--- a/src/scripting/luau_host.cpp
++++ b/src/scripting/luau_host.cpp
+@@ -2619,6 +2619,9 @@ namespace {
+     luaL_register(L, nullptr, kNoctaliaLayerLib);
+     lua_pushboolean(L, true);
+     lua_setfield(L, -2, "supportsInteractiveOutput");
++    // Old hosts only accept onMiddleClick on pixel streams, not ui.button.
++    lua_pushboolean(L, true);
++    lua_setfield(L, -2, "supportsButtonMiddleClick");
+     lua_setfield(L, -2, "layer");
+     // noctalia.umbriel = { action }
+     lua_createtable(L, 0, 0);
+diff --git a/src/scripting/ui/ui_tree_reconciler.cpp b/src/scripting/ui/ui_tree_reconciler.cpp
+index a680161..b5631ce 100644
+--- a/src/scripting/ui/ui_tree_reconciler.cpp
++++ b/src/scripting/ui/ui_tree_reconciler.cpp
+@@ -616,7 +616,7 @@ namespace ui {
+                                                               "visible",     "text",    "glyph",        "fontSize",
+                                                               "glyphSize",   "variant", "contentAlign", "enabled",
+                                                               "selected",    "onClick", "onRightClick", "tooltip",
+-                                                              "controlSize", "onHover"};
++                                                              "controlSize", "onHover", "onMiddleClick"};
+       static const std::unordered_set<std::string> kGraph = {
+           "width", "height", "flexGrow",  "opacity",     "visible",       "values",        "values2",
+           "color", "color2", "lineWidth", "fillOpacity", "onPointerMove", "onPointerLeave"
+@@ -736,6 +736,7 @@ namespace ui {
+     Node* node = nullptr;
+     std::string callbackName;             // last-wired button onClick / control onChange target
+     std::string rightCallbackName;        // last-wired onRightClick target
++    std::string middleCallbackName;       // last-wired onMiddleClick target
+     std::string hoverCallbackName;        // last-wired onHover target
+     std::string submitCallbackName;       // last-wired input onSubmit target
+     std::string dragEndCallbackName;      // last-wired slider onDragEnd target
+@@ -2269,6 +2270,20 @@ namespace ui {
+           }
+         });
+       }
++      // An updated keyed button may no longer own the middle button.
++      if (const auto* middle = callbackProp(desired, "onMiddleClick")) {
++        if (*middle != slot.middleCallbackName) {
++          slot.middleCallbackName = *middle;
++          button->setOnMiddleClick([this, name = *middle] {
++            if (m_sink) {
++              m_sink(ControlCallback{name});
++            }
++          });
++        }
++      } else if (!slot.middleCallbackName.empty()) {
++        slot.middleCallbackName.clear();
++        button->setOnMiddleClick(nullptr);
++      }
+       if (const std::string* onRightClick = strProp(desired, "onRightClick");
+           onRightClick != nullptr && *onRightClick != slot.rightCallbackName) {
+         slot.rightCallbackName = *onRightClick;
+diff --git a/tests/ui_tree_reconciler_test.cpp b/tests/ui_tree_reconciler_test.cpp
+index 49a79c2..3b98847 100644
+--- a/tests/ui_tree_reconciler_test.cpp
++++ b/tests/ui_tree_reconciler_test.cpp
+@@ -339,6 +339,7 @@ int main() {
+     ui::UiTreeNode button = makeNode("button");
+     button.props.emplace("text", std::string("Menu"));
+     button.props.emplace("onRightClick", std::string("openMenu"));
++    button.props.emplace("onMiddleClick", std::string("newWindow"));
+     tree.children.push_back(button);
+     reconciler.reconcile(host, tree, renderer);
+ 
+@@ -358,6 +359,13 @@ int main() {
+         && fired->pointerContext->serial == 77
+         && fired->pointerContext->time == 90
+     );
++    fired.reset();
++    control->inputArea()->dispatchPress(5.0F, 6.0F, BTN_MIDDLE, true, 25.0F, 30.0F, 79, 92);
++    control->inputArea()->dispatchPress(5.0F, 6.0F, BTN_MIDDLE, false, 25.0F, 30.0F, 80, 93);
++    TEST_CHECK(fired.has_value() && fired->fn == "newWindow");
++    tree.children[0].props.erase("onMiddleClick");
++    reconciler.reconcile(host, tree, renderer);
++    TEST_CHECK(control->inputArea()->acceptedButtons() == InputArea::buttonMask({BTN_LEFT, BTN_RIGHT}));
+   }
+ 
+   // The global button-border style updates existing buttons and preserves custom widths.

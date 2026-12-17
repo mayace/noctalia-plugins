@@ -14,7 +14,78 @@ local function icon(v, app, count)
     })
 end
 
--- Launch idle pins, switch to one running window, or toggle its app's chooser.
+-- Either click toggles the same menu for a multi-window app.
+local function toggle(v, entry)
+    if v.controls.dockGroup == entry.key then
+        v.controls.dockGroup = nil
+    else
+        v.controls.dockGroup = entry.key
+    end
+    v.render()
+end
+
+local function dismiss(v)
+    v.controls.dockGroup = nil
+    v.refocus()
+    v.render()
+end
+
+-- Share the explicit desktop action between the menu and middle-click shortcut.
+local function newWindow(v, app)
+    if not v.interactive() then return end
+    if v.controls.dockGroup then dismiss(v) end
+    v.launch(app, true)
+end
+
+-- Layers cannot use panel.openContextMenu. Keep actions and windows above the dock.
+local function actions(v, app)
+    local items = {}
+    if app then
+        local pinned = table.find(v.profile.pins, app.id) ~= nil
+        table.insert(items, ui.button({
+            key = "dock-new-window", text = "New Window", controlSize = "sm", variant = "primary",
+            onClick = function() newWindow(v, app) end,
+        }))
+        table.insert(items, ui.button({
+            key = "dock-toggle-pin", text = pinned and "Unpin from Dock" or "Pin to Dock", controlSize = "sm",
+            onClick = function()
+                if not v.interactive() then return end
+                dismiss(v)
+                v.togglePin(app)
+            end,
+        }))
+    end
+    table.insert(items, ui.button({
+        key = "dock-dismiss", text = "Cancel", variant = "ghost", controlSize = "sm",
+        onClick = function() dismiss(v) end,
+    }))
+    return ui.row({ align = "center", gap = 10 }, items)
+end
+
+-- Keep the app actions and window list together above the icon strip.
+local function popup(v, windows, entry, width)
+    local app = v.byId[entry.app]
+    local padding = 12
+    local innerWidth = width - 2 * padding
+    local content = {
+        ui.row({ align = "center", gap = 8 }, {
+            v.appIcon(app, "on_surface", 22),
+            ui.label({ text = app and app.name or entry.fallback, fontWeight = "bold",
+                maxWidth = innerWidth - 30, maxLines = 1, color = "on_surface" }),
+        }),
+        actions(v, app),
+    }
+    if #entry.windows > 0 then
+        table.insert(content, ui.box({ width = innerWidth, height = 1, fill = "on_surface/0.18" }))
+        table.insert(content, windows.picker(entry.windows, innerWidth))
+    end
+    return ui.column({
+        width = width, padding = padding, gap = 6, radius = 16, fill = "surface/0.85",
+        border = "primary/0.35", borderWidth = 1,
+    }, content)
+end
+
+-- Launch idle pins, focus a single window or open the app menu.
 local function item(v, windows, entry)
     local app = v.byId[entry.app]
     local count = #entry.windows
@@ -25,34 +96,37 @@ local function item(v, windows, entry)
     elseif count > 1 then
         tooltip = name .. " · " .. count .. " windows"
     end
-    return ui.column({
-        key = "dock:" .. entry.key, width = 50, height = 54, align = "center", justify = "center", gap = 3,
+    local visual = ui.column({
+        width = 50, height = 54, align = "center", justify = "center", gap = 3,
         radius = v.dashboardStyle.radius or 10,
-        fill = count > 1 and entry.key == v.controls.dockGroup and "primary/0.20" or "surface/0",
-        tooltip = tooltip,
+        fill = entry.key == v.controls.dockGroup and "primary/0.20" or "surface/0",
+    }, {
+        icon(v, app, count),
+        ui.box({ width = 5, height = 5, radius = 3, fill = count > 0 and "primary" or "surface/0" }),
+    })
+    -- Only a button receives secondary clicks on stock Noctalia. Overlay a single
+    -- transparent hit target so the icon, badge and indicator share one tab stop.
+    local input = {
+        key = "dock:" .. entry.key, width = 50, height = 54, variant = "ghost", tooltip = tooltip,
         onClick = function()
             if not v.interactive() then return end
             if count > 1 then
-                if v.controls.dockGroup == entry.key then
-                    v.controls.dockGroup = nil
-                else
-                    v.controls.dockGroup = entry.key
-                end
-                v.render()
+                toggle(v, entry)
             elseif count == 1 then
                 windows.focus(entry.windows[1].id)
             else
                 v.launch(app)
             end
         end,
-        onRightClick = entry.pinned and function()
-            if not v.interactive() then return end
-            v.refocus()
-            v.togglePin(app)
-        end or nil,
-    }, {
-        icon(v, app, count),
-        ui.box({ width = 5, height = 5, radius = 3, fill = count > 0 and "primary" or "surface/0" }),
+        onRightClick = function()
+            if v.interactive() then toggle(v, entry) end
+        end,
+    }
+    if app and noctalia.layer.supportsButtonMiddleClick then
+        input.onMiddleClick = function() newWindow(v, app) end
+    end
+    return ui.column({ key = "item:" .. entry.key, width = 50, height = 54, gap = -54 }, {
+        visual, ui.button(input),
     })
 end
 
@@ -88,7 +162,7 @@ function dock.panel(v, windows, width)
         if index > first and entries[index - 1].pinned and not entry.pinned then
             table.insert(items, ui.box({ width = 1, height = 36, fill = "on_surface/0.35" }))
         end
-        if entry.key == v.controls.dockGroup and #entry.windows > 1 then selected = entry end
+        if entry.key == v.controls.dockGroup then selected = entry end
         table.insert(items, item(v, windows, entry))
     end
     if pages > 1 then arrow(1, "chevron-right", "Next dock apps") end
@@ -99,7 +173,9 @@ function dock.panel(v, windows, width)
             border = v.dashboardStyle.border, borderWidth = 1 }, items),
     })
     if not selected then return strip end
-    return ui.column({ key = "picker:" .. selected.key, gap = 8 }, { windows.picker(selected.windows, width), strip })
+    return ui.column({ key = "picker:" .. selected.key, gap = 8 }, {
+        popup(v, windows, selected, width), strip,
+    })
 end
 
 return dock

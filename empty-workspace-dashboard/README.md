@@ -76,8 +76,10 @@ Switch to an empty workspace. Click the **grid button** in the header and choose
 The **Launchpad dock** keeps pins in their saved order and shows other running apps after a divider. Search filters the grid, not the dock. Use the arrows to page through long lists.
 
 - Click an idle pin to launch it. A dot means the app has an open window. Click a running app to focus its window.
-- A count means multiple windows are open. Click the icon to see their titles and locations, then choose a window. Click the icon again or press **Esc** (with shortcut support) to dismiss the chooser without clearing search. The **Preview** window style also enables snapshots in this chooser; otherwise it uses icons.
-- Right-click a pinned icon to unpin it. If it’s running, it stays in the running section until its last window closes. Turn off **Show open windows in Dashboard and Launchpad** for a pins-only dock.
+- A count means multiple windows are open. **Left-click or right-click** the icon to open the same app menu. The **Preview** window style enables snapshots in the window list; otherwise it uses icons.
+- **Right-click** any dock icon to open its menu, even if it has one window or none. Choose **New Window**, **Pin to Dock** or **Unpin from Dock**, or select an open window. Apps without a matching desktop entry only offer window selection. Right-click again, choose **Cancel**, type a search, or press **Esc** (with shortcut support) to dismiss the menu.
+- **Middle-click** requests a new window directly on builds with [button middle-click support](#optional-middle-click-support). Both paths prefer the desktop entry’s New Window or New Instance action. Otherwise they launch the app normally, which can focus an existing window for single-instance apps.
+- Unpinning a running app keeps it in the running section until its last window closes. Turn off **Show open windows in Dashboard and Launchpad** for a pins-only dock.
 
 In Dashboard, click **ⓘ** beside Settings in the top toolbar to enter **Help mode**. The dashboard keeps its visible sections and replaces their contents with a guide to the controls, including window layouts, monitor stickers and usage rankings. Active window options are highlighted. Click **ⓘ** again or press **Esc** (with shortcut support) to return without clearing your search.
 
@@ -173,6 +175,17 @@ Each newly observed window counts once, including windows opened outside the das
 Turning tracking off stops collection but keeps saved statistics. Click the **Reset statistics** icon beside the layout toggle, then **Clear** to remove counts and timestamps without changing pins or the layout preference. The reset button appears only when statistics exist.
 
 The service stores layout, style, app sort order, maximize and global, monitor and workspace grouping preferences, ordered pins, and per-app counts and last-opened timestamps locally in `profile.json` under `noctalia.pluginDataDir()` (normally `~/.local/state/noctalia/plugins/data/cesar/empty-workspace-dashboard/`). It does not save window IDs, titles, URLs or an event history.
+
+## Optional middle-click support
+
+The right-click menu works without a patch. Stock Noctalia v5.7.0 and the keyboard-only patch do not expose middle-click on `ui.button`. The optional [Noctalia patch](patches/noctalia-button-middle-click.patch) adds the callback and a capability flag. It targets the custom Noctalia checkout at `38a6d909a`, not the plugin. From this plugin repository’s root, set `NOCTALIA_SRC` to that checkout, then run:
+
+```sh
+patch="$PWD/empty-workspace-dashboard/patches/noctalia-button-middle-click.patch"
+git -C "$NOCTALIA_SRC" apply --check "$patch" && git -C "$NOCTALIA_SRC" apply "$patch"
+```
+
+Rebuild Noctalia and run the patched shell to enable the shortcut. The plugin installer does not patch, install or restart Noctalia.
 
 ## Known limitations
 

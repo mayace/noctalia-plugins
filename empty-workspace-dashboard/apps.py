@@ -28,10 +28,23 @@ def catalog():
     return sorted(entries.values(), key=lambda app: (app["name"].casefold(), app["id"]))
 
 
+def launch(app, new_window=False):
+    """Request a new window when asked, otherwise use normal desktop activation."""
+    if new_window:
+        # Match desktop action IDs, never translated labels or private-window actions.
+        actions = {key.casefold().replace("-", "").replace("_", ""): key for key in app.list_actions()}
+        action = actions.get("newwindow") or actions.get("newinstance")
+        if action:
+            app.launch_action(action, None)
+            return
+    if not app.launch([], None):
+        sys.exit("Launch failed")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["list"]:
         print(json.dumps(catalog(), ensure_ascii=False))
-    elif len(sys.argv) == 3 and sys.argv[1] == "launch":
+    elif len(sys.argv) == 3 and sys.argv[1] in ("launch", "new-window"):
         try:
             app = GioUnix.DesktopAppInfo.new(sys.argv[2])
         except TypeError:  # PyGObject raises when the desktop entry no longer exists.
@@ -39,9 +52,8 @@ if __name__ == "__main__":
         if not app.should_show():
             sys.exit("Desktop entry unavailable")
         try:
-            if not app.launch([], None):
-                sys.exit("Launch failed")
+            launch(app, new_window=sys.argv[1] == "new-window")
         except GLib.Error as error:
             sys.exit(error.message)
     else:
-        sys.exit("Usage: apps.py list | launch DESKTOP_ID")
+        sys.exit("Usage: apps.py list | launch DESKTOP_ID | new-window DESKTOP_ID")

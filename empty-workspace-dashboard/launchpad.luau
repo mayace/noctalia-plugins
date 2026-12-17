@@ -30,8 +30,10 @@ function launchpad.panel(v, windows)
     local strip = dock.panel(v, windows, v.dashboardWidth - 2 * PAD)
     table.insert(content, apps.grid(v, launchpad.gridColumns(v.dashboardWidth)))
     if strip then table.insert(content, strip) end
-    local hint = v.controls.dockGroup and "Choose a window   ·   Esc Close chooser"
-        or "↑ ↓ Select   ·   Enter Open   ·   Ctrl+Shift+P Pin   ·   Esc Clear"
+    local hint = "↑ ↓ Select   ·   Enter Open   ·   Ctrl+Shift+P Pin   ·   Esc Clear"
+    if v.controls.dockGroup then
+        hint = "Right-click the icon or choose Cancel to close"
+    end
     table.insert(content, ui.row({ justify = "center" }, {
         ui.label({
             text = v.failure or hint,

@@ -158,7 +158,8 @@ local function filter()
     section("", results)
 end
 
-local function launch(app)
+-- Pass newWindow only for explicit dock requests; normal activation is the default.
+local function launch(app, newWindow)
     local now = noctalia.nowMs()
     if not app or launching or now - lastLaunch < 1000 then return end
     launching = true
@@ -169,7 +170,8 @@ local function launch(app)
         render()
     end
 
-    local argv = { "/usr/bin/python3", noctalia.pluginDir() .. "/apps.py", "launch", app.id }
+    local action = newWindow and "new-window" or "launch"
+    local argv = { "/usr/bin/python3", noctalia.pluginDir() .. "/apps.py", action, app.id }
     if not noctalia.runAsync(argv, function(result)
         if result.exitCode ~= 0 or result.timedOut then
             failed()
@@ -222,12 +224,13 @@ local function scrolled(offset, maximum)
     end
 end
 
--- Noctalia applies focus only at creation. Keep local focus ready; the host gates real input.
+-- Noctalia applies focus only at creation. Typing returns from dock actions to grid search.
 local function searchInput()
     return ui.input({
         key = "search-" .. searchId, value = query, focus = focusSearch, flexGrow = layout ~= "compact" and 1 or nil,
         placeholder = layout == "dashboard" and "Search applications and windows…" or "Search applications…",
         onChange = function(text)
+            controls.dockGroup = nil
             query = text
             filter()
             render()
