@@ -9,6 +9,12 @@ local umbriel = dofile(root .. "umbriel.luau")
 noctalia.commandExists = function(path) return path == deck end
 local custom = dofile(root .. "umbriel.luau")
 assert(custom.focusCommand("abc")[1] == deck)
+assert(custom.closeCommand("abc")[1] == deck)
+assert(table.concat(umbriel.closeCommand("abc"), " ") == "umbriel msg window-close abc")
+assert(table.concat(niri.closeCommand("3"), " ") == "niri msg action close-window --id 3")
+for _, adapter in ipairs({ niri, umbriel }) do
+    assert(not adapter.closeCommand(nil) and not adapter.closeCommand(""))
+end
 assert(custom.moveCommand("abc", { index = 1, output = "DP-1" })[1] == deck)
 -- Neither a custom CLI nor a different layer's rule proves the dashboard can regain focus.
 local layer = { namespace = "noctalia-plugin:cesar/empty-workspace-dashboard:dashboard", mapped = true }

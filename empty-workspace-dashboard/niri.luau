@@ -48,6 +48,12 @@ function adapter.focusCommand(id)
     return { "niri", "msg", "action", "focus-window", "--id", tostring(id) }
 end
 
+-- Never let a missing card ID default to closing the focused window.
+function adapter.closeCommand(id)
+    if not id or id == "" then return nil end
+    return { "niri", "msg", "action", "close-window", "--id", tostring(id) }
+end
+
 -- Niri targets the monitor's active workspace, even for a same-monitor move.
 function adapter.moveCommand(id, target)
     return { "niri", "msg", "action", "move-window-to-monitor", "--id", tostring(id), target.output }

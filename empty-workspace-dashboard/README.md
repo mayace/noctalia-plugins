@@ -82,6 +82,8 @@ In Dashboard mode, hover over a pinned app and click the filled pin in the top-r
 
 **Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus` or `niri msg action focus-window --id`. Scroll for more windows. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
 
+Hover over an individual window card and click **×** in the top-right corner to close that window without focusing it first. Expand application groups to close individual windows. The dashboard doesn’t ask for confirmation, but the application can still prompt you to save changes.
+
 In plugin settings, **Minimum visible window rows** (0–10, default **0**) and **Maximum visible window rows** (1–10, default **2**) control when scrolling starts. By default, the section hides when no windows are open, grows from one to two rows, then scrolls. A positive minimum reserves rows even when empty. Set both values to **2** to reserve two rows. If the minimum exceeds the maximum, the minimum wins. Headings don’t count as rows. Available space can limit how many rows fit.
 
 Use the two sets of buttons in the **Open windows** header to switch layouts and styles. Active choices are highlighted. **Show window counts in headings** controls totals for the overview, monitors and workspaces; application groups retain their counts.
@@ -97,7 +99,7 @@ On **Niri** or a supported **Umbriel** build, right-click an individual window i
 
 **Drag and drop (Umbriel only):** Enable **Drag windows in Flat view (Umbriel)** in plugin settings. This is off by default because it requires both Umbriel’s move-by-ID support and a Noctalia build with `ui.dragSource` and `ui.dropZone` enabled on plugin layers. The keyboard patch alone is not enough.
 
-In **Flat** view, drag anywhere on an individual window card, including the icon. The **Open windows** toolbar temporarily switches to **Move window**. Drop on **Drop here** or a monitor name, or release elsewhere to cancel. The toolbar returns when the drag ends. Targets stay inside the focused dashboard; you don’t drag across physical screens. Click or right-click the card itself as usual. Expand grouped applications first.
+In **Flat** view, drag anywhere on an individual window card except the **×** button, including on the app icon. The **Open windows** toolbar temporarily switches to **Move window**. Drop on **Drop here** or a monitor name, or release elsewhere to cancel. The toolbar returns when the drag ends. Targets stay inside the focused dashboard; you don’t drag across physical screens. Click or right-click the card itself as usual. Expand grouped applications first.
 
 Enable **Use separate drag handles** to drag only from the handle on the right edge of each card. This leaves the rest of the card available for clicking and hovering. Use this option on older builds that lack `onRightClick`, `onHover` and `focusable` support on `ui.dragSource`.
 

@@ -706,6 +706,7 @@ local function overviewHeader(layout)
     if not showingHelp then return header end
     table.insert(help.window_layout, helpLine("photo", hoverEnabled and "Hover a window for a larger preview"
         or "Enable hover previews in Settings", hoverEnabled))
+    table.insert(help.window_layout, helpLine("x", "Hover an individual window and click × to close it."))
     local guide = ui.column({ key = "window-guide", padding = 6, radius = 8, fill = dashboardStyle.segment }, {
         ui.row({ gap = 12 }, {
             ui.column({ flexGrow = 1 }, help.window_layout),
@@ -749,19 +750,40 @@ end
 
 local previewPaths, previewIds, requested = {}, {}, ""
 
-local hoverId, hoverDeadline, hoverCard
+local hoverId, hoverDeadline, hoverCard, overClose
 
-function onWindowHover(state, id)
+-- The card and its corner share a preview, but only the corner highlights red.
+function onWindowHover(state, key)
+    local close = key:sub(1, 6) == "close:"
+    local id = close and key:sub(7) or key
     if state == "true" then
-        if hoverId == id then return end
-        local replacing = hoverId and not hoverDeadline
-        hoverId, hoverDeadline = id, noctalia.nowMs() + 300
-        if replacing then render() else layer.setNeedsFrameTick(true) end
-    elseif hoverId == id then
-        local pending = hoverDeadline ~= nil
-        hoverId, hoverDeadline = nil, nil
-        if pending then layer.setNeedsFrameTick(pendingIcons) else render() end
+        if passive or not visible or draggingId or (hoverId == id and overClose == close) then return end
+        if hoverId ~= id then hoverDeadline = hoverEnabled and (noctalia.nowMs() + 300) or nil end
+        hoverId, overClose = id, close
+    elseif hoverId == id and overClose == close then
+        hoverId, hoverDeadline, overClose = nil, nil, nil
+    else
+        return
     end
+    render()
+end
+
+-- Keep the corner outside the drag source and require a direct hover before closing.
+local function withCloseButton(body, id, width, height)
+    local children = { body }
+    if hoverId == id and not draggingId then
+        table.insert(children, ui.row({
+            key = "close:" .. id, width = 20, height = 20, radius = dashboardStyle.radius or 10,
+            align = "center", justify = "center", fill = "surface", tooltip = "Close window",
+            onHover = "onWindowHover",
+            onClick = function()
+                if hoverId ~= id or not overClose or passive or not visible or draggingId then return end
+                local command = compositor.closeCommand(id)
+                if command then windowAction(command, "close") end
+            end,
+        }, { ui.glyph({ name = "x", size = 16, color = overClose and "error" or "on_surface" }) }))
+    end
+    return ui.column({ key = "card:" .. id, width = width, height = height, gap = -height, align = "end" }, children)
 end
 
 local hoverSizes = {
@@ -890,7 +912,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
             end
             table.insert(content, ui.column({ gap = 2 }, text))
         end
-        local canHover = hoverEnabled and not window.members and window.id and window.id ~= ""
+        local canHover = not passive and not window.members and window.id and window.id ~= ""
         if canHover and hoverId == window.id then hoverCard = window end
         local input = {
             key = window.id, width = bodyWidth, height = rowHeight - 4,
@@ -910,13 +932,13 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
             paddingH = style == "icons" and 0 or 10, justify = style == "icons" and "center" or nil,
             radius = dashboardStyle.radius or 10, border = "on_surface/0.15", borderWidth = 1,
         }
+        local body
         if not passive and window.movable and not window.members and group.targets and group.targets[1] then
             input.tooltip ..= " · Right-click to move"
             input.onRightClick = function()
                 movingId = window.id
                 render()
             end
-            local body
             if drag and not grip then
                 -- The source owns all input, including the card's only tab stop.
                 input.focusable = true
@@ -925,24 +947,25 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
             else
                 -- Older drag sources cannot handle right-click or hover themselves.
                 input.variant = "ghost"
-                body = ui.column({ key = grip and "body:" .. window.id or window.id, width = bodyWidth, height = input.height, gap = -input.height }, {
+                body = ui.column({ key = window.id, width = bodyWidth, height = input.height, gap = -input.height }, {
                     ui.row(card, content), ui.button(input),
                 })
-                if grip then
-                    body = ui.row({ key = window.id, width = width, height = input.height }, {
-                        body, windowDragSource({
-                            key = window.id, previewAncestor = 1, width = GRIP, height = input.height,
-                            align = "center", justify = "center", onClick = input.onClick,
-                            tooltip = "Drag to a destination in Open windows",
-                        }, { ui.glyph({ name = "menu-2", size = 16, color = "on_surface_variant" }) }),
-                    })
-                end
             end
-            table.insert(cells, body)
         else
             for key, value in pairs(input) do card[key] = value end
-            table.insert(cells, ui.row(card, content))
+            body = ui.row(card, content)
         end
+        if canHover then body = withCloseButton(body, window.id, bodyWidth, input.height) end
+        if grip then
+            body = ui.row({ key = window.id, width = width, height = input.height }, {
+                body, windowDragSource({
+                    key = window.id, previewAncestor = 1, width = GRIP, height = input.height,
+                    align = "center", justify = "center", onClick = input.onClick,
+                    tooltip = "Drag to a destination in Open windows",
+                }, { ui.glyph({ name = "menu-2", size = 16, color = "on_surface_variant" }) }),
+            })
+        end
+        table.insert(cells, body)
         if #cells == columns or index == #cards then
             table.insert(rows, ui.row({ gap = 6, height = rowHeight }, cells))
             cells = {}
@@ -1155,8 +1178,8 @@ render = function()
         table.insert(content, sectionCard("overview", title, guide or windowGrid(layout, minimum, budget)))
     end
     -- Revalidate against the rendered cards after filtering, grouping or entering Help.
-    if not hoverCard then hoverId, hoverDeadline = nil, nil end
-    local showHover = hoverCard and not hoverDeadline
+    if not hoverCard then hoverId, hoverDeadline, overClose = nil, nil, nil end
+    local showHover = hoverEnabled and hoverCard and not hoverDeadline
     if showHover and windowStyle() ~= "preview" then previewIds = { hoverId } end
     -- Only request snapshots for individual cards, never for collapsed groups or Help.
     local signature = table.concat(previewIds, "\n")
@@ -1337,7 +1360,7 @@ local function watchPersistentViews()
         end
         if inactive or workspace ~= id then
             movingId, draggingId, hoveredPin = nil, nil, nil
-            hoverId, hoverDeadline, previewPaths, requested = nil, nil, {}, ""
+            hoverId, hoverDeadline, overClose, previewPaths, requested = nil, nil, nil, {}, ""
         end
         workspace, passive, visible = id, inactive, id ~= nil
         render()

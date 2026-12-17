@@ -9,6 +9,12 @@ function adapter.focusCommand(id)
     return { cli, "msg", "window-focus", id }
 end
 
+-- Never let a missing card ID default to closing the focused window.
+function adapter.closeCommand(id)
+    if not id or id == "" then return nil end
+    return { cli, "msg", "window-close", tostring(id) }
+end
+
 local moveAction = "window-move-to-workspace-silent"
 
 -- Probe the installed CLI without sending a move to the compositor.
