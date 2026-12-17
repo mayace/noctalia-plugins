@@ -1,0 +1,611 @@
+local compositor = require("./compositor.luau")
+local usage = require("./usage.luau")
+local styles = require("./styles.luau")
+local toolbar = require("./toolbar.luau")
+
+-- Each layer has its own module instance. Named handlers use the latest view,
+-- even when a drag outlives the card that started it.
+local v
+local windows = {}
+
+local movingId
+
+-- Run the action against the card's ID without first changing focus.
+local function windowAction(command, action)
+    local started = noctalia.runAsync(command, function(result)
+        if result.exitCode ~= 0 then
+            v.fail("Could not " .. action .. " window")
+        end
+    end)
+    if not started then
+        v.fail("Could not start window " .. action .. " command")
+    end
+end
+
+local expanded = {}
+
+local function windowHeading(label, count)
+    if noctalia.getConfig("show_window_counts") then label = label .. " (" .. count .. ")" end
+    return styles.heading(v.dashboardStyle, label)
+end
+
+local function windowStyle()
+    return usage.preference(v.profile, "window_style", noctalia.getConfig("window_style"))
+end
+
+local function groupsApps(group)
+    return usage.groupingEnabled(v.profile, noctalia.getConfig("group_applications"), group.scope, group.scopeId)
+end
+
+local function groupingButton(group)
+    local enabled = groupsApps(group)
+    local function setGrouping(value)
+        noctalia.state.set("overviewPreference", {
+            key = "grouping", scope = group.scope, scopeId = group.scopeId, value = value,
+        })
+    end
+    local tooltip = enabled and "Show individual windows" or "Group by application"
+    if group.scope then
+        tooltip ..= " · Right-click to follow global setting"
+    else
+        tooltip ..= " · Global default"
+    end
+    return ui.button({
+        key = "group:" .. (group.scopeId or "global"), glyph = "stack", controlSize = "sm",
+        variant = enabled and "primary" or "ghost", tooltip = tooltip,
+        onClick = function() setGrouping(not enabled) end,
+        onRightClick = group.scope and function() setGrouping(groupsApps({})) end or nil,
+    })
+end
+
+local hoverEnabled = noctalia.getConfig("hover_previews")
+
+local function windowLayout()
+    if v.allWindows[1] then return v.allWindows[1].layout or "flat" end
+    local default = noctalia.getConfig("window_layout")
+    if default == "auto" then default = noctalia.getConfig("group_windows") and "workspace" or "flat" end
+    return usage.preference(v.profile, "window_layout", default)
+end
+
+local GRIP = 24
+local dragType = "dashboard-window"
+
+-- Layer drag support is a custom Noctalia feature without a runtime capability flag.
+local function canDrag(group)
+    return v.interactive() and not movingId and not v.showingHelp and group and group.targets and group.targets[1]
+        and noctalia.compositor.name() == "umbriel" and noctalia.getConfig("drag_windows")
+end
+
+-- Both the chooser and drops resolve workspace IDs again before issuing the move.
+local function moveWindow(id, workspace)
+    local target = usage.moveDestination(v.openWindows[1], id, workspace)
+    if movingId then
+        movingId = nil
+        v.render()
+    end
+    if target then windowAction(compositor.moveCommand(id, target), "move") end
+end
+
+local draggingId
+
+-- Only change the header so the source stays mounted and retains pointer capture.
+local function onWindowDragStart(id)
+    if not canDrag(v.openWindows[1]) then return end
+    draggingId = id
+    v.render()
+end
+
+-- A named handler survives re-renders, including removal of the dragged card.
+local function onWindowDragEnd(id)
+    if draggingId ~= id then return end
+    draggingId = nil
+    v.render()
+end
+
+-- During a drag the destinations can use the space normally taken by toolbar buttons.
+local function dropTargets(group)
+    local zones = {}
+    local available = v.cardWidth - (draggingId and 160 or 580)
+    local width = math.min(draggingId and 280 or 120, math.floor(available / #group.targets) - 4)
+    for _, target in ipairs(group.targets) do
+        table.insert(zones, ui.dropZone({
+            key = target.workspace, accepts = { dragType }, value = target.workspace, onDrop = moveWindow,
+            width = width, height = draggingId and 32 or 28, align = "center", justify = "center",
+            radius = 7, border = "primary/0.55", borderWidth = 1, fill = "primary/0.08",
+        }, { ui.label({ text = target.focused and "Drop here" or target.output,
+            maxWidth = width - 6, maxLines = 1, fontSize = 12, color = "primary" }) }))
+    end
+    return ui.row({ flexGrow = 1, gap = 4, justify = "center" }, zones)
+end
+
+-- Build the overview controls and optional help content.
+local function overviewHeader(layout)
+    local count = 0
+    for _, group in ipairs(v.openWindows) do count += #group.cards end
+    local group = v.openWindows[1]
+    local middle = styles.rule(v.dashboardStyle)
+    if canDrag(group) then
+        if draggingId then
+            return ui.row({ align = "center", gap = 8 }, { styles.heading(v.dashboardStyle, "Move window"), dropTargets(group) })
+        elseif noctalia.getConfig("always_show_drop_targets") then
+            middle = dropTargets(group)
+        end
+    end
+    local controls = {}
+    local function segment()
+        return ui.row({ align = "center", gap = 2, paddingH = 3, radius = 9, fill = v.dashboardStyle.segment }, controls)
+    end
+    local help = { window_layout = {}, window_style = {} }
+    local function option(key, current, value, glyph, tooltip)
+        if v.showingHelp then
+            table.insert(help[key], toolbar.helpLine(glyph, tooltip, current == value))
+        end
+        table.insert(controls, ui.button({
+            key = key .. ":" .. value, glyph = glyph, tooltip = tooltip, controlSize = "sm",
+            variant = current == value and "primary" or "ghost",
+            onClick = function()
+                noctalia.state.set("overviewPreference", { key = key, value = value })
+            end,
+        }))
+    end
+    option("window_layout", layout, "flat", "layout-grid", "Show all windows in one grid")
+    option("window_layout", layout, "workspace", "layout-list", "Group by workspace")
+    option("window_layout", layout, "columns", "layout-columns", "Show monitors side by side")
+    option("window_layout", layout, "rows", "layout-rows", "Stack monitors vertically")
+    local layouts = segment()
+    controls = {}
+    local style = windowStyle()
+    option("window_style", style, "auto", "wand", "Use the layout’s default style")
+    option("window_style", style, "icons", "apps", "Icons only · Flat labels each icon’s monitor")
+    option("window_style", style, "compact", "list", "Show small icons and window titles")
+    option("window_style", style, "details", "list-details", "Show titles with location or app details")
+    option("window_style", style, "preview", "photo", "Preview window snapshots with grim")
+    local header = ui.row({ align = "center", gap = 8 }, {
+        windowHeading("Open windows", count), groupingButton({}), middle,
+        layouts, segment(),
+    })
+    if not v.showingHelp then return header end
+    table.insert(help.window_layout, toolbar.helpLine("photo", hoverEnabled and "Hover a window for a larger preview"
+        or "Enable hover previews in Settings", hoverEnabled))
+    table.insert(help.window_layout, toolbar.helpLine("x", "Hover an individual window and click × to close it."))
+    local guide = ui.column({ key = "window-guide", padding = 6, radius = 8, fill = v.dashboardStyle.segment }, {
+        ui.row({ gap = 12 }, {
+            ui.column({ flexGrow = 1 }, help.window_layout),
+            ui.column({ flexGrow = 1 }, help.window_style),
+        }),
+        toolbar.helpLine("stack", "Group by application. Right-click a section’s stack to follow the global setting.", groupsApps({})),
+    })
+    return header, guide
+end
+
+local function groupHeader(group)
+    return ui.row({ height = 34, gap = 6, align = "center" }, {
+        windowHeading(group.label, #group.cards), groupingButton(group),
+    })
+end
+
+local function outputStickers()
+    local names = {}
+    for name in pairs(v.areas) do table.insert(names, name) end
+    if #names < 2 then return nil end
+    table.sort(names)
+    local colors = { "#2159A5", "#16704C", "#A24513", "#7342A8" }
+    local stickers = {}
+    for i, name in ipairs(names) do
+        local short = name:gsub("^HDMI%-A%-", "HDM"):gsub("%-", "")
+        if #short > 5 then short = "M" .. i end
+        stickers[name] = { text = short, fill = colors[(i - 1) % #colors + 1] }
+    end
+    return stickers
+end
+
+local function stickerIcon(icon, sticker)
+    -- Draw the pill last, overlapping only the icon's upper-right corner.
+    return ui.row({ align = "start", gap = -10 }, {
+        ui.column({ height = 34, justify = "end" }, { icon }),
+        ui.row({ height = 14, paddingH = 3, radius = 6, align = "center", fill = sticker.fill }, {
+            ui.label({ text = sticker.text, color = "#FFFFFF", fontSize = 9, fontWeight = "bold" }),
+        }),
+    })
+end
+
+local previewPaths, previewIds, requested = {}, {}, ""
+
+local hoverId, hoverDeadline, hoverCard, overClose
+
+-- The card and its corner share a preview, but only the corner highlights red.
+local function onWindowHover(state, key)
+    local close = key:sub(1, 6) == "close:"
+    local id = close and key:sub(7) or key
+    if state == "true" then
+        if not v.interactive() or draggingId or (hoverId == id and overClose == close) then return end
+        if hoverId ~= id then hoverDeadline = hoverEnabled and (noctalia.nowMs() + 300) or nil end
+        hoverId, overClose = id, close
+    elseif hoverId == id and overClose == close then
+        hoverId, hoverDeadline, overClose = nil, nil, nil
+    else
+        return
+    end
+    v.render()
+end
+
+-- Keep the corner outside the drag source and require a direct hover before closing.
+local function withCloseButton(body, id, width, height)
+    local children = { body }
+    if hoverId == id and not draggingId then
+        table.insert(children, ui.row({
+            key = "close:" .. id, width = 20, height = 20, radius = v.dashboardStyle.radius or 10,
+            align = "center", justify = "center", fill = "surface", tooltip = "Close window",
+            onHover = "onWindowHover",
+            onClick = function()
+                if hoverId ~= id or not overClose or not v.interactive() or draggingId then return end
+                local command = compositor.closeCommand(id)
+                if command then windowAction(command, "close") end
+            end,
+        }, { ui.glyph({ name = "x", size = 16, color = overClose and "error" or "on_surface" }) }))
+    end
+    return ui.column({ key = "card:" .. id, width = width, height = height, gap = -height, align = "end" }, children)
+end
+
+local hoverSizes = {
+    small = { width = 306, height = 164 },
+    medium = { width = 420, height = 236 },
+    large = { width = 560, height = 315 },
+}
+local hoverSize = hoverSizes[noctalia.getConfig("hover_preview_size")] or hoverSizes.small
+local hoverFooter = 52
+local windowGridHeight = 0
+
+local function hoverPanel(window, width, height)
+    local imageWidth, imageHeight = width - 14, height - 38
+    local path = previewPaths[window.id]
+    local app = v.byId[window.app]
+    return ui.column({
+        key = "hover-preview", width = width, height = height, padding = 6, gap = 4,
+        align = "center", fill = "surface", radius = 12, border = "primary", borderWidth = 1,
+    }, {
+        ui.row({ width = imageWidth, height = imageHeight, align = "center", justify = "center" }, {
+            path and ui.image({ path = path, width = imageWidth, height = imageHeight, fit = "contain" })
+                or v.appIcon(app, "on_surface", 40),
+        }),
+        ui.label({ text = (window.title or (app and app.name) or window.fallback) .. " · " .. window.location,
+            maxLines = 1, maxWidth = width - 16, fontSize = 12, color = "on_surface" }),
+    })
+end
+
+local function previewCard(window, title, icon, width)
+    if #previewIds < 12 and window.id and window.id ~= "" then table.insert(previewIds, window.id) end
+    local path = previewPaths[window.id]
+    return {
+        ui.row({ width = 102, height = 68, radius = 6, fill = v.dashboardStyle.segment, align = "center", justify = "center" }, {
+            path and ui.image({ path = path, width = 102, height = 68, fit = "contain" }) or icon,
+        }),
+        ui.column({ gap = 4 }, {
+            ui.label({ text = title, maxLines = 1, maxWidth = width - 136, color = "on_surface" }),
+            ui.label({ text = window.location, fontSize = 12, maxLines = 1, maxWidth = width - 136, color = "on_surface_variant" }),
+        }),
+    }
+end
+
+-- Use the same payload and lifecycle for whole cards and separate handles.
+local function windowDragSource(input, children)
+    input.dragType = dragType
+    input.payload = input.key
+    if not noctalia.getConfig("always_show_drop_targets") then
+        input.onDragStart = "onWindowDragStart"
+        input.onDragEnd = "onWindowDragEnd"
+    end
+    return ui.dragSource(input, children)
+end
+
+-- Build rows of application groups and individual window controls.
+local function appendWindowCards(rows, group, columns, width, style, rowHeight)
+    local cards = group.cards
+    local states
+    if groupsApps(group) then
+        local key = (group.scope or "flat") .. ":" .. (group.scopeId or "")
+        states = expanded[key] or {}
+        expanded[key] = states
+        cards = usage.applicationCards(cards, states)
+    end
+    local drag = canDrag(group)
+    local handles = drag and noctalia.getConfig("use_drag_handles")
+    local stickers = style == "icons" and not group.label and outputStickers()
+    if style == "icons" then
+        local cellWidth = states and 74 or (stickers and 54 or 40)
+        if handles then cellWidth += GRIP end
+        columns = math.max(1, math.floor((width + 6) / (cellWidth + 6)))
+        width = cellWidth
+    end
+    local cells = {}
+    for index, window in ipairs(cards) do
+        local grip = handles and window.movable and not window.members
+        local bodyWidth = grip and width - GRIP or width
+        local app = v.byId[window.app]
+        local title = window.title or (app and app.name) or window.fallback
+        local icon = v.appIcon(app, "on_surface", style == "compact" and 20 or 28)
+        local output = window.output
+        if stickers and window.members then
+            output = window.members[1].output
+            for _, member in ipairs(window.members) do
+                if member.output ~= output then
+                    output = nil
+                    break
+                end
+            end
+        end
+        local sticker = stickers and stickers[output]
+        local content = { sticker and stickerIcon(icon, sticker) or icon }
+        local tooltip
+        if window.members then
+            local open = states[window.id]
+            local count = tostring(#window.members)
+            tooltip = (open and "Collapse " or "Expand ") .. title .. " (" .. count .. ")"
+            if sticker then tooltip ..= " · " .. output end
+            if style ~= "icons" then
+                table.insert(content, ui.label({ text = title, color = "on_surface", maxLines = 1, maxWidth = width - 130 }))
+                table.insert(content, ui.spacer({ flexGrow = 1 }))
+                table.insert(content, ui.glyph({ name = open and "chevron-down" or "chevron-right", size = 16, color = "primary" }))
+            end
+            table.insert(content, ui.label({ text = count, fontSize = 12, color = "primary" }))
+        elseif style == "preview" then
+            content = previewCard(window, title, icon, bodyWidth)
+        elseif style ~= "icons" then
+            local caption, detail = title, nil
+            local workspace = window.workspaceLabel and ("WS " .. window.workspaceLabel)
+            if style == "auto" and group.label then
+                if group.layout ~= "workspace" and workspace then caption = workspace .. " · " .. title end
+            elseif style ~= "compact" then
+                if not group.label then
+                    detail = window.location
+                elseif group.layout ~= "workspace" and workspace then
+                    detail = workspace
+                else
+                    detail = (app and app.name) or window.fallback
+                    if detail == title then detail = nil end
+                end
+            end
+            local text = { ui.label({ text = caption, maxLines = 1, maxWidth = bodyWidth - 60, color = "on_surface" }) }
+            if detail then
+                table.insert(text, ui.label({
+                    text = detail, maxLines = 1, maxWidth = bodyWidth - 60, fontSize = 12, color = "on_surface_variant",
+                }))
+            end
+            table.insert(content, ui.column({ gap = 2 }, text))
+        end
+        local canHover = v.interactive() and not window.members and window.id and window.id ~= ""
+        if canHover and hoverId == window.id then hoverCard = window end
+        local input = {
+            key = window.id, width = bodyWidth, height = rowHeight - 4,
+            onHover = canHover and "onWindowHover" or nil,
+            tooltip = tooltip or (title .. " · " .. window.location),
+            onClick = function()
+                if window.members then
+                    states[window.id] = not states[window.id]
+                    v.render()
+                else
+                    windowAction(compositor.focusCommand(window.id), "focus")
+                end
+            end,
+        }
+        local card = {
+            width = bodyWidth, height = rowHeight - 4, gap = 8, align = "center",
+            paddingH = style == "icons" and 0 or 10, justify = style == "icons" and "center" or nil,
+            radius = v.dashboardStyle.radius or 10, border = "on_surface/0.15", borderWidth = 1,
+        }
+        local body
+        if v.interactive() and window.movable and not window.members and group.targets and group.targets[1] then
+            input.tooltip ..= " · Right-click to move"
+            input.onRightClick = function()
+                movingId = window.id
+                v.render()
+            end
+            if drag and not grip then
+                -- The source owns all input, including the card's only tab stop.
+                input.focusable = true
+                input.tooltip ..= " · Drag to move"
+                body = windowDragSource(input, { ui.row(card, content) })
+            else
+                -- Older drag sources cannot handle right-click or hover themselves.
+                input.variant = "ghost"
+                body = ui.column({ key = window.id, width = bodyWidth, height = input.height, gap = -input.height }, {
+                    ui.row(card, content), ui.button(input),
+                })
+            end
+        else
+            for key, value in pairs(input) do card[key] = value end
+            body = ui.row(card, content)
+        end
+        if canHover then body = withCloseButton(body, window.id, bodyWidth, input.height) end
+        if grip then
+            body = ui.row({ key = window.id, width = width, height = input.height }, {
+                body, windowDragSource({
+                    key = window.id, previewAncestor = 1, width = GRIP, height = input.height,
+                    align = "center", justify = "center", onClick = input.onClick,
+                    tooltip = "Drag to a destination in Open windows",
+                }, { ui.glyph({ name = "menu-2", size = 16, color = "on_surface_variant" }) }),
+            })
+        end
+        table.insert(cells, body)
+        if #cells == columns or index == #cards then
+            table.insert(rows, ui.row({ gap = 6, height = rowHeight }, cells))
+            cells = {}
+        end
+    end
+end
+
+-- Leave room for scroll container padding even when only one row is visible.
+local WINDOW_SCROLL_INSET = 8
+
+local function outputColumns(width, style, rowHeight, gridHeight)
+    local columns, longest = {}, 0
+    for _, group in ipairs(v.openWindows) do
+        local rows = {}
+        appendWindowCards(rows, group, 1, width, style, rowHeight)
+        longest = math.max(longest, #rows)
+        table.insert(columns, ui.column({ key = group.label, width = width }, {
+            groupHeader(group),
+            ui.scroll({ key = group.label, flexGrow = 1 }, rows),
+        }))
+    end
+    windowGridHeight = gridHeight(longest, { 34 })
+    return ui.row({ key = "output-columns", height = windowGridHeight, gap = 6 }, columns)
+end
+
+-- Replace the grid temporarily so the chooser fits even with one visible row.
+local function moveRows(group, window, rowHeight)
+    local cells = {
+        ui.label({ text = "Move: " .. (window.title or window.fallback), maxLines = 1, maxWidth = 190 }),
+        ui.button({ text = "Cancel", controlSize = "sm", onClick = function()
+            movingId = nil
+            v.render()
+        end }),
+    }
+    local rows = {}
+    for _, target in ipairs(group.targets) do
+        if target.workspace ~= window.workspace then
+            if #cells == 4 then
+                table.insert(rows, ui.row({ height = rowHeight, align = "center", gap = 8 }, cells))
+                cells = {}
+            end
+            table.insert(cells, ui.button({
+                key = target.output, text = target.focused and "Move here" or target.output,
+                variant = target.focused and "primary" or "outline", controlSize = "sm",
+                onClick = function() moveWindow(window.id, target.workspace) end,
+            }))
+        end
+    end
+    table.insert(rows, ui.row({ height = rowHeight, align = "center", gap = 8 }, cells))
+    return rows
+end
+
+-- Size the window grid or move chooser within the dashboard's remaining budget.
+local function windowGrid(layout, minimum, budget)
+    local rows = {}
+    local available = v.cardWidth + 6
+    local grouped = layout ~= "flat"
+    local style = windowStyle()
+    local details = style == "details" or (style == "auto" and not grouped)
+    local rowHeight = style == "preview" and 84 or (details and 58 or 40)
+    local maximum = noctalia.getConfig("window_max_rows")
+    local function gridHeight(count, headings)
+        return usage.windowGridHeight(count, minimum, maximum, rowHeight, headings,
+            budget - WINDOW_SCROLL_INSET) + WINDOW_SCROLL_INSET
+    end
+    if movingId then
+        local group = v.openWindows[1]
+        if group and group.targets then
+            for _, window in ipairs(group.cards) do
+                if window.id == movingId and window.movable then
+                    rows = moveRows(group, window, rowHeight)
+                    windowGridHeight = gridHeight(#rows, {})
+                    return ui.column({ key = "window-move", height = windowGridHeight }, {
+                        ui.scroll({ flexGrow = 1 }, rows),
+                    })
+                end
+            end
+        end
+        movingId = nil
+    end
+    if #v.openWindows == 0 then
+        if minimum == 0 then return styles.noMatches() end
+        windowGridHeight = gridHeight(0, {})
+        local message = #v.allWindows > 0 and styles.noMatches() or ui.label({ text = "No open windows", color = "on_surface_variant" })
+        return ui.column({ key = "empty-windows", height = windowGridHeight }, { message })
+    end
+    local columns = math.floor(available / 250)
+    if layout == "columns" and #v.openWindows <= columns then
+        return outputColumns(math.floor(available / #v.openWindows) - 6, style, rowHeight, gridHeight)
+    end
+    local width = style == "icons" and available - 6 or math.floor(available / columns) - 6
+    local headings, cardRows = {}, 0
+    for _, group in ipairs(v.openWindows) do
+        if group.label then
+            headings[cardRows + 1] = 34
+            table.insert(rows, groupHeader(group))
+        end
+        local before = #rows
+        appendWindowCards(rows, group, columns, width, style, rowHeight)
+        cardRows += #rows - before
+    end
+    windowGridHeight = gridHeight(cardRows, headings)
+    return ui.column({ key = "windows", height = windowGridHeight }, {
+        ui.scroll({ flexGrow = 1 }, rows),
+    })
+end
+
+-- Clear per-frame capture candidates before either layout renders.
+function windows.begin(view)
+    v = view
+    previewIds, hoverCard, windowGridHeight = {}, nil, 0
+    if not v.dashboard or v.showingHelp or #v.allWindows == 0 then movingId = nil end
+end
+
+-- Return the heading and body within the height left by the other cards.
+function windows.section(minimum, budget, hoverSpace)
+    if hoverEnabled then budget = math.min(budget, hoverSpace - hoverSizes.small.height) end
+    local layout = windowLayout()
+    local title, guide = overviewHeader(layout)
+    return title, guide or windowGrid(layout, minimum, budget)
+end
+
+-- Release old captures on layout changes, even if no window section was built.
+function windows.finish()
+    -- Revalidate against the rendered cards after filtering, grouping or entering Help.
+    if not hoverCard then hoverId, hoverDeadline, overClose = nil, nil, nil end
+    local showHover = hoverEnabled and hoverCard and not hoverDeadline
+    if showHover and windowStyle() ~= "preview" then previewIds = { hoverId } end
+    -- Only request snapshots for individual cards, never for collapsed groups or Help.
+    local signature = table.concat(previewIds, "\n")
+    if v.interactive() and requested ~= signature then
+        requested = signature
+        noctalia.state.set("previewRequest", { output = v.outputName, ids = previewIds })
+    end
+end
+
+-- Overlap the lower dashboard without moving the grid or its hover targets.
+function windows.overlay(panel, hoverSpace)
+    if not hoverEnabled then return panel end
+    local children = { panel }
+    local available = hoverSpace - windowGridHeight
+    local height = math.min(hoverSize.height, math.max(hoverSizes.small.height, available))
+    local width = math.floor(hoverSize.width * height / hoverSize.height)
+    if hoverCard and not hoverDeadline then table.insert(children, hoverPanel(hoverCard, width, height)) end
+    return ui.column({ height = v.dashboardHeight, gap = -(height + hoverFooter), align = "center" }, children)
+end
+
+windows.hoverFooter = hoverFooter
+windows.onWindowHover = onWindowHover
+windows.onWindowDragStart = onWindowDragStart
+windows.onWindowDragEnd = onWindowDragEnd
+
+function windows.cancelMove()
+    if not movingId then return false end
+    movingId = nil
+    return true
+end
+
+function windows.awaitingHover()
+    return hoverDeadline ~= nil
+end
+
+-- Consume the timer once so later frames don't redraw an unchanged preview.
+function windows.hoverReady()
+    if not hoverDeadline or noctalia.nowMs() < hoverDeadline then return false end
+    hoverDeadline = nil
+    return true
+end
+
+function windows.updatePreviews(paths)
+    previewPaths = paths or {}
+    if requested ~= "" then v.render() end
+end
+
+-- Focus loss clears pointer state; leaving a workspace also clears expansion.
+function windows.reset(workspaceChanged)
+    if workspaceChanged then expanded = {} end
+    movingId, draggingId = nil, nil
+    hoverId, hoverDeadline, overClose, previewPaths, requested = nil, nil, nil, {}, ""
+end
+
+return windows

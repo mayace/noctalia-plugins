@@ -2,6 +2,8 @@
 
 A keyboard-first application launcher for Umbriel and Niri. By default the dashboard appears on the focused empty workspace, above the wallpaper and below application windows. It reserves no desktop space. Opening a window hides it; closing the last window brings it back.
 
+See [Layouts](LAYOUTS.md) for current and planned designs and [Architecture](ARCHITECTURE.md) for the code structure and state flow.
+
 ## Requirements
 
 - Umbriel or Niri, plus Noctalia. Stock Noctalia v5.7.0 works without dashboard shortcuts. For those shortcuts, use a build with layer `capture_keys` support (tested with patched commit `76cea7edb`).

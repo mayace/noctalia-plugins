@@ -1,19 +1,24 @@
 local styles = {}
 
+-- Compare names, not table identity, when layouts receive a style from another module.
 local glass = {
+    name = "glass",
     toolbar = "surface/0.35", card = "surface/0.18", border = "on_surface/0.10",
     segment = "surface/0.30", keyFill = "on_surface/0.09", keyBorder = "on_surface/0.14",
 }
 local outline = {
+    name = "outline",
     toolbar = "surface/0", border = "on_surface/0.42", segment = "surface/0",
     keyFill = "surface/0", keyBorder = "on_surface/0.35",
 }
 
 local minimal = {
+    name = "minimal",
     toolbar = "surface/0", border = "surface/0", segment = "surface/0",
     keyFill = "surface/0", keyBorder = "surface/0", rule = "on_surface/0.28",
 }
 local terminal = {
+    name = "terminal",
     toolbar = "surface/0", border = "primary/0.85", segment = "surface/0",
     keyFill = "surface/0", keyBorder = "primary/0.65", radius = 0,
 }
@@ -25,21 +30,23 @@ function styles.get(name)
     return byName[name] or glass
 end
 
+-- Format headings for the active visual style.
 function styles.title(style, text)
-    if style == terminal then return "[ " .. string.upper(text) .. " ]" end
+    if style.name == "terminal" then return "[ " .. string.upper(text) .. " ]" end
     return text
 end
 
 -- Draw the top edge in pieces so the wallpaper shows through behind the title.
 function styles.rule(style)
-    if style ~= glass then
+    if style.name ~= "glass" then
         return ui.box({ height = 1, flexGrow = 1, fill = style.rule or style.border })
     end
     return ui.spacer({ flexGrow = 1 })
 end
 
+-- Choose a filled section or a frame interrupted by its heading.
 function styles.card(style, key, title, body, padding, width, grow)
-    if style == glass or style == minimal then
+    if style.name == "glass" or style.name == "minimal" then
         return ui.column({
             key = key, width = width, flexGrow = grow, paddingH = padding, paddingV = 4, gap = 4,
             radius = 12, fill = style.card, border = style.border, borderWidth = 1,
@@ -69,6 +76,15 @@ function styles.card(style, key, title, body, padding, width, grow)
         }),
         ui.box({ height = 1, fill = style.border }),
     })
+end
+
+-- Keep application and window section labels consistent across styles.
+function styles.heading(style, title)
+    return ui.label({ text = styles.title(style, title), color = "primary", fontSize = 13 })
+end
+
+function styles.noMatches()
+    return ui.label({ text = "No matches", color = "on_surface_variant", fontSize = 13 })
 end
 
 return styles

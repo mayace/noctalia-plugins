@@ -1,0 +1,38 @@
+# Empty Workspace Dashboard architecture
+
+See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md) for installation and behavior. `dashboard.luau` controls **both** layouts. `dashboard_layout.luau` draws **only Dashboard**.
+
+## File map
+
+| File | Responsibility |
+| --- | --- |
+| `plugin.toml`, `translations/en.json` | Service and layer registration, settings and localized labels. |
+| `service.luau` | Own the shared catalog, profile, compositor subscriptions, layer visibility and preview batches. |
+| `compositor.luau`, `niri.luau`, `umbriel.luau` | Select the compositor adapter, normalize events and build window commands. |
+| `visibility.luau` | Decide which outputs should show an interactive or passive dashboard. |
+| `usage.luau` | Restore preferences, track openings, rank apps, group windows and calculate move targets. |
+| `active.luau`, `passive.luau` | Start the layer and expose host callbacks. |
+| `dashboard.luau` | Resolve the effective layout, watch state, handle search, keyboard input, focus, icon lookup and launching. |
+| `compact.luau` | Compose Compact's header, search, result rows and hint. |
+| `dashboard_layout.luau` | Compose Dashboard's cards and footer; allocate space for pins, windows, rankings and the app grid. |
+| `apps.luau`, `toolbar.luau` | Render app controls, scrollable results, header controls and help labels. |
+| `windows.luau` | Render the window section and own grouping expansion, move/drag, close, hover and preview interactions. |
+| `styles.luau` | Provide style definitions, headings, separators and section frames. |
+| `apps.py`, `previews.py` | Discover and launch desktop entries via GIO; capture and clean up optional window snapshots. |
+| `install.sh`, `tests/` | Validate and install the plugin; exercise core logic with Lua. |
+
+## State and rendering
+
+1. The service publishes `catalog`, `profile`, `areas` and `openWindows` via `noctalia.state`. Layers send requests such as `togglePin` and `setLayout` back to the service. Only the service writes `profile.json`.
+2. The controller filters results and builds a render snapshot (`v`) containing the current data, dimensions and callbacks. The toolbar shares a small mutable `controls` table with keyboard handlers. Search stays in the controller because its keyed input must retain focus through redraws.
+3. `windows.begin` clears frame-local candidates. The selected layout returns a panel; only Dashboard builds the window section. `windows.finish` reconciles preview requests **even after switching to Compact**. The controller applies output opacity and submits the final tree to the layer.
+4. On supported hosts the same layer can change from focused to passive without being recreated. Keep input and capture checks live, not captured at card creation. Losing focus clears pointer state; leaving the workspace also resets search and temporary group expansion.
+
+## Adding a layout
+
+- Keep modules at the plugin root: `install.sh` stages and installs `*.luau`. Add required files to its preflight list. Keep host callback names stable across redraws.
+- Add a panel builder that consumes the controller's snapshot. Reuse app controls and callbacks; don't create separate catalog, persistence or compositor subscriptions.
+- Update profile restoration in `usage.luau`, validation and window publishing in `service.luau`, the chooser in `toolbar.luau` and effective layout selection in `dashboard.luau`. A small output must not overwrite the saved layout.
+- Document the layout in [LAYOUTS.md](LAYOUTS.md) and user-facing controls in the README. Check search, focus transfers, passive views, shortcuts and preview cleanup.
+
+From the repository root, run `for t in empty-workspace-dashboard/tests/*.lua; do lua "$t" || break; done`. Run `noctalia plugins lint empty-workspace-dashboard` with a build supporting `capture_keys`; see the README for the stock manifest fallback. Manifest lint alone does not exercise the rendered modules.
