@@ -261,4 +261,35 @@ local running = usage.dockEntries({}, dockGroups)
 assert(#running == 5 and not running[2].pinned and running[2].key == dock[2].key)
 assert(#usage.dockEntries(pins, { dockGroups[1] })[2].windows == 1)
 
+-- Dashboard sorting uses desktop names, numeric workspaces and stable ties.
+do
+    local source = {
+        { id = "1", app = "a", title = "Zoo", output = "A", index = 10 },
+        { id = "2", app = "b", title = "beta", output = "B", index = 2 },
+        { id = "3", app = "a", title = "Alpha", output = "A", index = 2 },
+        { id = "4", fallback = "Delta", output = "A" },
+        { id = "5", app = "b", title = "Beta", output = "A", index = 2 },
+    }
+    local catalog = { a = { name = "zebra" }, b = { name = "Browser" } }
+    local function order(mode)
+        local ids = {}
+        for _, card in ipairs(usage.sortedWindows(source, mode, catalog)) do
+            table.insert(ids, card.id)
+        end
+        return table.concat(ids)
+    end
+    assert(order("application") == "25431")
+    assert(order("monitor") == "53142")
+    assert(order("workspace") == "53214")
+    assert(order("title") == "32541")
+    assert(order("default") == "12345")
+    local grouped = usage.applicationCards(usage.sortedWindows(source, "title", catalog), { ["desktop:a"] = true })
+    assert(grouped[1].app == "a" and grouped[2].id == "3" and grouped[3].id == "1")
+    assert(usage.restore({ windowSort = "invalid" }).windowSort == "default")
+    for _, mode in ipairs(usage.windowSortModes) do
+        local restored = usage.restore({ windowSort = mode, appSort = "recent" })
+        assert(restored.windowSort == mode and restored.appSort == "recent")
+    end
+end
+
 print("Usage tests passed")

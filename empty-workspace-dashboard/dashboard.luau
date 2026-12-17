@@ -342,7 +342,7 @@ function onKey(chord, pressed, repeated)
         render()
         return
     end
-    if chord == "Escape" and windows.cancelMove() then
+    if chord == "Escape" and windows.cancelChooser() then
         render()
         return
     end

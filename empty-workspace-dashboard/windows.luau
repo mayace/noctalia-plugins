@@ -9,6 +9,7 @@ local v
 local windows = {}
 
 local movingId
+local choosingSort = false
 
 -- Run the action against the card's ID without first changing focus.
 local function windowAction(command, action)
@@ -110,7 +111,7 @@ end
 -- During a drag the destinations can use the space normally taken by toolbar buttons.
 local function dropTargets(group)
     local zones = {}
-    local available = v.cardWidth - (draggingId and 160 or 580)
+    local available = v.cardWidth - (draggingId and 160 or 620)
     local width = math.min(draggingId and 280 or 120, math.floor(available / #group.targets) - 4)
     for _, target in ipairs(group.targets) do
         table.insert(zones, ui.dropZone({
@@ -121,6 +122,28 @@ local function dropTargets(group)
             maxWidth = width - 6, maxLines = 1, fontSize = 12, color = "primary" }) }))
     end
     return ui.row({ flexGrow = 1, gap = 4, justify = "center" }, zones)
+end
+
+local sortLabels = {
+    default = "Default", application = "Application", monitor = "Monitor",
+    workspace = "Workspace", title = "Window title",
+}
+
+-- Reuse the layout/style space so opening the menu doesn't shift the grid.
+local function sortMenu(current)
+    local items = {}
+    for _, mode in ipairs(usage.windowSortModes) do
+        table.insert(items, ui.button({
+            key = "window-sort:" .. mode, text = sortLabels[mode], controlSize = "sm",
+            variant = mode == current and "primary" or "ghost",
+            onClick = function()
+                choosingSort = false
+                if mode == current then return v.render() end
+                noctalia.state.set("setWindowSort", mode)
+            end,
+        }))
+    end
+    return ui.row({ align = "center", gap = 2 }, items)
 end
 
 -- Build the overview controls and optional help content.
@@ -135,6 +158,22 @@ local function overviewHeader(layout)
         elseif noctalia.getConfig("always_show_drop_targets") then
             middle = dropTargets(group)
         end
+    end
+    local current = v.profile.windowSort or "default"
+    local sortButton = ui.button({
+        key = "window-sort", glyph = "sort-ascending-letters", controlSize = "sm",
+        tooltip = choosingSort and "Cancel sorting" or "Sort windows · " .. sortLabels[current],
+        variant = (choosingSort or current ~= "default") and "primary" or "ghost",
+        onClick = function()
+            choosingSort = not choosingSort
+            v.render()
+        end,
+    })
+    if choosingSort then
+        return ui.row({ align = "center", gap = 8 }, {
+            windowHeading("Open windows", count), groupingButton({}), sortButton,
+            styles.rule(v.dashboardStyle), sortMenu(current),
+        })
     end
     local controls = {}
     local function segment()
@@ -166,13 +205,14 @@ local function overviewHeader(layout)
     option("window_style", style, "details", "list-details", "Show titles with location or app details")
     option("window_style", style, "preview", "photo", "Preview window snapshots with grim")
     local header = ui.row({ align = "center", gap = 8 }, {
-        windowHeading("Open windows", count), groupingButton({}), middle,
+        windowHeading("Open windows", count), groupingButton({}), sortButton, middle,
         layouts, segment(),
     })
     if not v.showingHelp then return header end
     table.insert(help.window_layout, toolbar.helpLine("photo", hoverEnabled and "Hover a window for a larger preview"
         or "Enable hover previews in Settings", hoverEnabled))
     table.insert(help.window_layout, toolbar.helpLine("x", "Hover an individual window and click × to close it."))
+    table.insert(help.window_style, toolbar.helpLine("sort-ascending-letters", "Sort windows · " .. sortLabels[current], current ~= "default"))
     local guide = ui.column({ key = "window-guide", padding = 6, radius = 8, fill = v.dashboardStyle.segment }, {
         ui.row({ gap = 12 }, {
             ui.column({ flexGrow = 1 }, help.window_layout),
@@ -317,7 +357,8 @@ end
 -- A focus-only picker lists individual windows without regrouping or destructive actions.
 -- Normal Dashboard sections omit focusOnly and retain their full controls.
 local function appendWindowCards(rows, group, columns, width, style, rowHeight, focusOnly)
-    local cards = group.cards
+    -- Group after sorting so expanded members follow the same order.
+    local cards = focusOnly and group.cards or usage.sortedWindows(group.cards, v.profile.windowSort, v.byId)
     local states
     if not focusOnly and groupsApps(group) then
         local key = (group.scope or "flat") .. ":" .. (group.scopeId or "")
@@ -569,6 +610,7 @@ function windows.begin(view)
     v = view
     previewIds, hoverCard, windowGridHeight = {}, nil, 0
     if not v.dashboard or v.showingHelp or #v.allWindows == 0 then movingId = nil end
+    if not v.dashboard or movingId or draggingId then choosingSort = false end
 end
 
 -- Return the heading and body within the height left by the other cards.
@@ -609,7 +651,12 @@ windows.onWindowHover = onWindowHover
 windows.onWindowDragStart = onWindowDragStart
 windows.onWindowDragEnd = onWindowDragEnd
 
-function windows.cancelMove()
+-- Escape dismisses the active inline window chooser before closing the dashboard.
+function windows.cancelChooser()
+    if choosingSort then
+        choosingSort = false
+        return true
+    end
     if not movingId then return false end
     movingId = nil
     return true
@@ -634,7 +681,7 @@ end
 -- Focus loss clears pointer state; leaving a workspace also clears expansion.
 function windows.reset(workspaceChanged)
     if workspaceChanged then expanded = {} end
-    movingId, draggingId = nil, nil
+    movingId, draggingId, choosingSort = nil, nil, false
     hoverId, hoverDeadline, overClose, previewPaths, requested = nil, nil, nil, {}, ""
 end
 

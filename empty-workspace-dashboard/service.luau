@@ -36,6 +36,12 @@ noctalia.state.watch("setAppSort", function(mode)
     save()
 end)
 
+noctalia.state.watch("setWindowSort", function(mode)
+    if not usage.validWindowSort(mode) or mode == profile.windowSort then return end
+    profile.windowSort = mode
+    save()
+end)
+
 noctalia.state.watch("setAppIconsOnly", function(enabled)
     if type(enabled) ~= "boolean" then return end
     profile.appIconsOnly = enabled

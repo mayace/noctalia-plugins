@@ -21,6 +21,16 @@ function usage.validAppSort(value)
     return value == "name" or value == "recent" or value == "frequent"
 end
 
+usage.windowSortModes = { "default", "application", "monitor", "workspace", "title" }
+
+-- Validate both saved preferences and requests from dashboard layers.
+function usage.validWindowSort(value)
+    for _, mode in ipairs(usage.windowSortModes) do
+        if value == mode then return true end
+    end
+    return false
+end
+
 -- The service and saved profile must accept the same launcher layouts.
 function usage.validLayout(value)
     return value == "compact" or value == "dashboard" or value == "launchpad" or value == "overview"
@@ -34,7 +44,7 @@ end
 
 -- Restore supported preferences and discard unknown or malformed values.
 function usage.restore(saved)
-    local profile = { pins = {}, stats = {}, layout = "compact", maximized = false, appSort = "name" }
+    local profile = { pins = {}, stats = {}, layout = "compact", maximized = false, appSort = "name", windowSort = "default" }
     profile.outputGrouping, profile.workspaceGrouping = {}, {}
     if type(saved) ~= "table" then return profile end
     for key in pairs(choices) do
@@ -54,6 +64,7 @@ function usage.restore(saved)
         end
     end
     if usage.validAppSort(saved.appSort) then profile.appSort = saved.appSort end
+    if usage.validWindowSort(saved.windowSort) then profile.windowSort = saved.windowSort end
     profile.appIconsOnly = saved.appIconsOnly == true
     profile.pinIconsOnly = saved.pinIconsOnly == true
     profile.maximized = saved.maximized == true
@@ -214,6 +225,40 @@ function usage.setGrouping(profile, default, scope, id, enabled)
         profile[scope][id] = enabled
     end
     return true
+end
+
+-- Sort one Dashboard section without changing the shared compositor list.
+-- byId supplies desktop display names; the original position breaks ties.
+function usage.sortedWindows(cards, mode, byId)
+    if mode == "default" or #cards < 2 then return cards end
+    local sorted, keys = {}, {}
+    for i, card in ipairs(cards) do
+        local app = byId[card.app]
+        local name = string.lower((app and app.name) or card.fallback)
+        local title = string.lower(card.title or card.fallback)
+        local workspace = card.index or math.huge
+        local key
+        if mode == "monitor" then
+            key = { card.output, workspace, name, title, i }
+        elseif mode == "workspace" then
+            key = { workspace, card.output, name, title, i }
+        elseif mode == "application" then
+            key = { name, title, i }
+        elseif mode == "title" then
+            key = { title, i }
+        else
+            return cards
+        end
+        sorted[i], keys[card] = card, key
+    end
+    table.sort(sorted, function(a, b)
+        local left, right = keys[a], keys[b]
+        for i = 1, #left do
+            if left[i] ~= right[i] then return left[i] < right[i] end
+        end
+        return false
+    end)
+    return sorted
 end
 
 -- Keep raw compositor IDs separate from resolved desktop IDs.

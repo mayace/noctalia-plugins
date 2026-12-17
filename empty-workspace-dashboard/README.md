@@ -100,6 +100,18 @@ Hover over an individual window card and click **×** in the top-right corner to
 
 In plugin settings, **Minimum visible window rows** (0–10, default **0**) and **Maximum visible window rows** (1–10, default **2**) control when scrolling starts. By default, the section hides when no windows are open, grows from one to two rows, then scrolls. A positive minimum reserves rows even when empty. Set both values to **2** to reserve two rows. If the minimum exceeds the maximum, the minimum wins. Headings don’t count as rows. Available space can limit how many rows fit.
 
+Click the **sort button** beside the stack in **Open windows** to replace the layout and style controls with these choices. Select one to apply it immediately, or click the sort button again to cancel.
+
+| Sort by | Order |
+| --- | --- |
+| **Default** | Compositor order |
+| **Application** | Application name A–Z, then window title |
+| **Monitor** | Monitor name, workspace number, then application |
+| **Workspace** | Workspace number, monitor name, then application |
+| **Window title** | Window title A–Z |
+
+**Flat** sorts the whole grid. Other layouts sort within each monitor or workspace, leaving headings in place. With application grouping enabled, the first window in the sorted list determines each group’s position. Expand a group to see its windows in the selected order. The Dashboard remembers this choice across restarts, independently of **All applications**. It doesn’t reorder Overview or the dock.
+
 Use the two sets of buttons in the **Open windows** header to switch layouts and styles. Active choices are highlighted. **Show window counts in headings** controls totals for the overview, monitors and workspaces; application groups retain their counts.
 
 Choose **Default open window layout** in plugin settings. **Use previous grouping setting** honors the existing workspace toggle (Flat on new installs).
