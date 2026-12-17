@@ -1,5 +1,5 @@
 # Local plans
-/temp/
+temp/
 
 # Python helper and test caches
 __pycache__/
