@@ -102,13 +102,14 @@ syncDefaults()
 local movesEnabled = compositor.checkMoves == nil
 
 -- Share the current window groups and available Flat view destinations.
+-- Launchpad merges running apps across outputs; only Dashboard needs groups and move targets.
 local function publishWindows()
-    local enabled = noctalia.getConfig("show_windows") and profile.layout == "dashboard"
+    local enabled = noctalia.getConfig("show_windows") and profile.layout ~= "compact"
     local cards = enabled and windows and workspaces
         and usage.windowCards(windows, workspaces, identities) or {}
-    local layout = usage.preference(profile, "window_layout", layoutDefault())
+    local layout = profile.layout == "launchpad" and "flat" or usage.preference(profile, "window_layout", layoutDefault())
     local groups = usage.windowGroups(cards, layout)
-    if layout == "flat" and groups[1] and movesEnabled then
+    if profile.layout == "dashboard" and layout == "flat" and groups[1] and movesEnabled then
         groups[1].targets = usage.moveTargets(workspaces)
     end
     noctalia.state.set("openWindows", groups)

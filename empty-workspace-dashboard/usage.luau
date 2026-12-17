@@ -201,11 +201,16 @@ function usage.setGrouping(profile, default, scope, id, enabled)
     return true
 end
 
+-- Keep raw compositor IDs separate from resolved desktop IDs.
+local function applicationKey(card)
+    return card.app and ("desktop:" .. card.app) or (card.appId and ("id:" .. card.appId))
+end
+
 -- Each layout passes just the windows in its scope. Preserve exact window IDs.
 function usage.applicationCards(cards, expanded)
     local buckets, order, result = {}, {}, {}
     for _, card in ipairs(cards) do
-        local key = card.app and ("desktop:" .. card.app) or (card.appId and ("id:" .. card.appId))
+        local key = applicationKey(card)
         local bucket = key and buckets[key]
         if not bucket then
             bucket = { id = key, app = card.app, fallback = card.fallback, members = {} }
@@ -225,6 +230,30 @@ function usage.applicationCards(cards, expanded)
         end
     end
     return result
+end
+
+-- Merge running apps across outputs without changing pin order or the source groups.
+-- Unknown app IDs can group together, but unrelated unidentified windows stay separate.
+function usage.dockEntries(pins, groups)
+    local entries, byKey = {}, {}
+    for _, app in ipairs(pins) do
+        local entry = { key = "desktop:" .. app.id, app = app.id, pinned = true, windows = {} }
+        byKey[entry.key] = entry
+        table.insert(entries, entry)
+    end
+    for _, group in ipairs(groups) do
+        for _, card in ipairs(group.cards) do
+            local key = applicationKey(card) or ("window:" .. card.id)
+            local entry = byKey[key]
+            if not entry then
+                entry = { key = key, app = card.app, windows = {}, fallback = card.appId or card.title or card.fallback }
+                byKey[key] = entry
+                table.insert(entries, entry)
+            end
+            table.insert(entry.windows, card)
+        end
+    end
+    return entries
 end
 
 -- Count card rows only, but include the headings that precede visible rows.

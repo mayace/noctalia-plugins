@@ -15,7 +15,8 @@ See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md
 | `dashboard.luau` | Resolve the effective layout, watch state, handle search, keyboard input, focus, icon lookup and launching. |
 | `compact.luau` | Compose Compact's header, search, result rows and hint. |
 | `dashboard_layout.luau` | Compose Dashboard's cards and footer; allocate space for pins, windows, rankings and the app grid. |
-| `launchpad.luau` | Center search, size the large-icon grid and page the pinned dock. |
+| `launchpad.luau` | Center search, size the large-icon grid and place the shared dock. |
+| `dock.luau` | Page pins and running apps, show status and counts, and delegate window focus and selection to `windows.luau`. |
 | `apps.luau`, `toolbar.luau` | Render shared tiles, sorting, scrollable results, the layout chooser and help labels. |
 | `windows.luau` | Render the window section and own grouping expansion, move/drag, close, hover and preview interactions. |
 | `styles.luau` | Provide style definitions, headings, separators and section frames. |
@@ -26,7 +27,7 @@ See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md
 
 1. The service publishes `catalog`, `profile`, `areas` and `openWindows` via `noctalia.state`. Layers send requests such as `togglePin` and `setLayout` back to the service. Only the service writes `profile.json`.
 2. The controller filters results and builds a render snapshot (`v`) containing the current data, dimensions and callbacks. The toolbar shares a small mutable `controls` table with keyboard handlers. Search stays in the controller because its keyed input must retain focus through redraws.
-3. `windows.begin` clears frame-local candidates. The selected layout returns a panel; only Dashboard builds the window section. `windows.finish` reconciles preview requests **even after switching to Compact or Launchpad**. The controller applies output opacity and submits the final tree to the layer.
+3. `windows.begin` clears frame-local candidates. Dashboard builds the window section. Launchpad uses `usage.dockEntries` to merge unfiltered `allWindows` with visible pins, independent of Dashboard grouping. Its chooser uses focus-only cards. `windows.finish` reconciles preview requests even after the chooser closes or the layout changes. The controller applies output opacity and submits the final tree to the layer.
 4. On supported hosts the same layer can change from focused to passive without being recreated. Keep input and capture checks live, not captured at card creation. Losing focus clears pointer state; leaving the workspace also resets search and temporary group expansion.
 
 ## Adding a layout

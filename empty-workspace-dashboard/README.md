@@ -71,7 +71,13 @@ Switch to an empty workspace. Click the **grid button** in the header and choose
 
 - **Compact** (default) shows Pinned, Recently opened, Most opened, then All applications in alphabetical order. Typing replaces these sections with one fuzzy search list.
 - **Dashboard** puts search at the top, followed by Pinned, Open windows, side-by-side Recently opened and Most opened cards, and a full-width All applications grid. If only one usage card is available, it fills the row. Click an entry or use **Tab / Shift+Tab** and **Enter** to open it.
-- **Launchpad** shows large, labeled app icons under a centered search field. Scroll the grid or type to filter it. The floating dock keeps your pins in their saved order even while searching. Click a dock icon to launch it, right-click to unpin it, or use the arrows to page through long pin lists. Hover over a grid tile to pin or unpin it. For window switching, use Dashboard.
+- **Launchpad** shows large, labeled app icons under a centered search field. Scroll the grid or type to filter it. Click a grid tile to launch the app, even if it’s already running. Hover over a tile to pin or unpin it.
+
+The **Launchpad dock** keeps pins in their saved order and shows other running apps after a divider. Search filters the grid, not the dock. Use the arrows to page through long lists.
+
+- Click an idle pin to launch it. A dot means the app has an open window. Click a running app to focus its window.
+- A count means multiple windows are open. Click the icon to see their titles and locations, then choose a window. Click the icon again or press **Esc** (with shortcut support) to dismiss the chooser without clearing search. The **Preview** window style also enables snapshots in this chooser; otherwise it uses icons.
+- Right-click a pinned icon to unpin it. If it’s running, it stays in the running section until its last window closes. Turn off **Show open windows in Dashboard and Launchpad** for a pins-only dock.
 
 In Dashboard, click **ⓘ** beside Settings in the top toolbar to enter **Help mode**. The dashboard keeps its visible sections and replaces their contents with a guide to the controls, including window layouts, monitor stickers and usage rankings. Active window options are highlighted. Click **ⓘ** again or press **Esc** (with shortcut support) to return without clearing your search.
 
@@ -83,7 +89,7 @@ Use the sort buttons beside **All applications** in Dashboard or to the left of 
 
 In Dashboard mode, hover over a pinned app and click the filled pin in the top-right corner to unpin it. In **Recently opened** and **Most opened**, click the pin at the end of a row to pin or unpin the app without launching it.
 
-**Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus` or `niri msg action focus-window --id`. Scroll for more windows. Turn off **Show open windows in Dashboard mode** in plugin settings to hide the section. Window titles stay in memory and do not require usage tracking.
+**Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus` or `niri msg action focus-window --id`. Scroll for more windows. Turn off **Show open windows in Dashboard and Launchpad** in plugin settings to hide the section and running apps in the dock. Window titles stay in memory and do not require usage tracking.
 
 Hover over an individual window card and click **×** in the top-right corner to close that window without focusing it first. Expand application groups to close individual windows. The dashboard doesn’t ask for confirmation, but the application can still prompt you to save changes.
 

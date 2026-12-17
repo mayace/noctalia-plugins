@@ -282,11 +282,14 @@ render = function()
     end
     lookups, pendingIcons = 0, false
     if layout ~= "dashboard" then controls.showingHelp = false end
+    if layout ~= "launchpad" or controls.choosingLayout or controls.confirming or passive then
+        controls.dockGroup = nil
+    end
     local current = view()
     windows.begin(current)
     local panel
     if layout == "launchpad" then
-        panel = launchpad.panel(current)
+        panel = launchpad.panel(current, windows)
     elseif layout == "dashboard" then
         panel = dashboardLayout.panel(current, windows)
     else
@@ -307,6 +310,12 @@ end
 -- Dismiss transient controls before clearing the search.
 function onKey(chord, pressed, repeated)
     if not pressed or passive or not visible then return end
+    if chord == "Escape" and controls.dockGroup then
+        controls.dockGroup = nil
+        refocus()
+        render()
+        return
+    end
     if chord == "Escape" and windows.cancelMove() then
         render()
         return
@@ -372,10 +381,9 @@ end
 
 noctalia.state.watch("openWindows", function(value)
     allWindows = value
-    if layout == "dashboard" then
-        filterWindows()
-        render()
-    end
+    if layout == "dashboard" then filterWindows() end
+    -- Launchpad's dock always reflects the full snapshot, independent of search.
+    if layout ~= "compact" then render() end
 end)
 
 noctalia.state.watch("profile", function(value)
@@ -431,7 +439,7 @@ local function watchPersistentViews()
             filter()
         end
         if inactive or workspace ~= id then
-            hoveredPin = nil
+            hoveredPin, controls.dockGroup = nil, nil
             windows.reset(workspace ~= id)
         end
         workspace, passive, visible = id, inactive, id ~= nil

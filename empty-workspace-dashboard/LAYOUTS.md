@@ -45,10 +45,10 @@ The Windows 11-inspired layout filters sections in place. Hidden or unavailable 
        App       App       App       App
        App       App       App       App
 
-             [ Pinned app dock ]
+        [ Pins • (2) | Running • • ]
 ```
 
-The macOS-inspired grid uses large labeled icons, centered search and a pinned dock. Usage rankings are sort choices rather than separate cards. Search filters only the grid. The dock pages long lists and disappears with the launcher. It shows pins, not running windows; use Dashboard for window actions. Launchpad shares Dashboard’s sort order, maximize setting and style, but not its icon-only option.
+The macOS-inspired grid uses large labeled icons and centered search. Usage rankings are sort choices rather than separate cards. Search filters only the grid. The dock merges visible pins with running apps across monitors, pages long lists and disappears with the launcher. Click a running icon to switch windows, or choose from its individual windows when a count appears. Grid tiles still launch apps. Use Dashboard for moving or closing windows. Launchpad shares Dashboard’s sort order, maximize setting and style, but not its icon-only option.
 
 ## Overview — windows first (planned)
 

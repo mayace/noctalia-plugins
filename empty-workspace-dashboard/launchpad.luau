@@ -3,7 +3,7 @@ local toolbar = require("./toolbar.luau")
 
 local launchpad = { rowHeight = apps.largeHeight + apps.rowGap }
 local PAD = 24
-local dockPage = 1
+local dock = require("./dock.luau")
 
 -- Match the large tile width and leave space for the scroll inset.
 function launchpad.gridColumns(width)
@@ -24,53 +24,17 @@ local function header(v)
     })
 end
 
--- Page long pin lists instead of wrapping the dock or shrinking its icons.
-local function dock(v)
-    local width = v.dashboardWidth - 2 * PAD - 24
-    local capacity = math.floor(width / 56)
-    if #v.pins > capacity then capacity = math.floor((width - 96) / 56) end
-    local pages = math.ceil(#v.pins / capacity)
-    dockPage = math.min(dockPage, pages)
-    local items = {}
-    local function arrow(delta, glyph, tooltip)
-        table.insert(items, ui.button({
-            glyph = glyph, tooltip = tooltip, variant = "ghost", controlSize = "sm",
-            onClick = function()
-                dockPage = (dockPage - 1 + delta) % pages + 1
-                v.render()
-            end,
-        }))
-    end
-    if pages > 1 then arrow(-1, "chevron-left", "Previous pins") end
-    local first = (dockPage - 1) * capacity + 1
-    for index = first, math.min(#v.pins, first + capacity - 1) do
-        local app = v.pins[index]
-        table.insert(items, ui.row({
-            key = "dock:" .. app.id, width = 50, height = 50, justify = "center", align = "center",
-            tooltip = app.name, onClick = function() v.launch(app) end,
-            onRightClick = function()
-                v.refocus()
-                v.togglePin(app)
-            end,
-        }, { v.appIcon(app, "on_surface", 42) }))
-    end
-    if pages > 1 then arrow(1, "chevron-right", "Next pins") end
-    return ui.row({ justify = "center", align = "center" }, {
-        ui.row({ key = "dock", paddingH = 12, paddingV = 6, gap = 6, align = "center",
-            fill = v.dashboardStyle.toolbar, radius = v.dashboardStyle.radius or 22,
-            border = v.dashboardStyle.border, borderWidth = 1 }, items),
-    })
-end
-
--- Keep pins available while search filters the grid, including with All apps hidden.
-function launchpad.panel(v)
+-- Pass the controller's window handlers to the dock; search only filters the grid.
+function launchpad.panel(v, windows)
     local content = { header(v) }
-    local pinned = #v.pins > 0 and dock(v)
+    local strip = dock.panel(v, windows, v.dashboardWidth - 2 * PAD)
     table.insert(content, apps.grid(v, launchpad.gridColumns(v.dashboardWidth)))
-    if pinned then table.insert(content, pinned) end
+    if strip then table.insert(content, strip) end
+    local hint = v.controls.dockGroup and "Choose a window   ·   Esc Close chooser"
+        or "↑ ↓ Select   ·   Enter Open   ·   Ctrl+Shift+P Pin   ·   Esc Clear"
     table.insert(content, ui.row({ justify = "center" }, {
         ui.label({
-            text = v.failure or "↑ ↓ Select   ·   Enter Open   ·   Ctrl+Shift+P Pin   ·   Esc Clear",
+            text = v.failure or hint,
             color = v.failure and "error" or "on_surface_variant", fontSize = 12, maxLines = 1,
         }),
     }))

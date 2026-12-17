@@ -229,4 +229,21 @@ assert(usage.setGrouping(prefs5, false, ws[1].scope, ws[1].scopeId, false))
 assert(next(prefs5.workspaceGrouping) == nil)
 assert(usage.setGrouping(prefs5, true, nil, nil, false))
 assert(usage.groupingEnabled(usage.restore(prefs5), true) == false)
+-- Dock pins stay first, and running apps merge across monitors even with grouping off.
+local pins = { { id = "idle" }, { id = "browser" } }
+local dockGroups = {
+    { cards = { { id = "1", app = "editor" }, { id = "2", app = "browser" }, { id = "3", appId = "editor" } } },
+    { cards = { { id = "4", app = "browser" }, { id = "5", appId = "editor" }, { id = "6" }, { id = "7" } } },
+}
+local dock = usage.dockEntries(pins, dockGroups)
+assert(#dock == 6 and dock[1].pinned and dock[1].app == "idle" and #dock[1].windows == 0)
+assert(dock[2].pinned and #dock[2].windows == 2 and dock[2].windows[2].id == "4")
+assert(not dock[3].pinned and dock[3].app == "editor" and dock[3].windows[1].id == "1")
+assert(dock[4].key ~= dock[3].key and #dock[4].windows == 2 and dock[4].fallback == "editor")
+assert(dock[5].key ~= dock[6].key and #dock[5].windows == 1)
+assert(#usage.dockEntries(pins, {}) == 2 and #usage.dockEntries({}, {}) == 0)
+local running = usage.dockEntries({}, dockGroups)
+assert(#running == 5 and not running[2].pinned and running[2].key == dock[2].key)
+assert(#usage.dockEntries(pins, { dockGroups[1] })[2].windows == 1)
+
 print("Usage tests passed")

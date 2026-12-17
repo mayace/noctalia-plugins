@@ -22,6 +22,11 @@ local function windowAction(command, action)
     end
 end
 
+-- Focus a compositor window by ID without relaunching its application.
+function windows.focus(id)
+    if v.interactive() then windowAction(compositor.focusCommand(id), "focus") end
+end
+
 local expanded = {}
 
 local function windowHeading(label, count)
@@ -298,17 +303,18 @@ local function windowDragSource(input, children)
     return ui.dragSource(input, children)
 end
 
--- Build rows of application groups and individual window controls.
-local function appendWindowCards(rows, group, columns, width, style, rowHeight)
+-- A focus-only picker lists individual windows without regrouping or destructive actions.
+-- Normal Dashboard sections omit focusOnly and retain their full controls.
+local function appendWindowCards(rows, group, columns, width, style, rowHeight, focusOnly)
     local cards = group.cards
     local states
-    if groupsApps(group) then
+    if not focusOnly and groupsApps(group) then
         local key = (group.scope or "flat") .. ":" .. (group.scopeId or "")
         states = expanded[key] or {}
         expanded[key] = states
         cards = usage.applicationCards(cards, states)
     end
-    local drag = canDrag(group)
+    local drag = not focusOnly and canDrag(group)
     local handles = drag and noctalia.getConfig("use_drag_handles")
     local stickers = style == "icons" and not group.label and outputStickers()
     if style == "icons" then
@@ -373,7 +379,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
             end
             table.insert(content, ui.column({ gap = 2 }, text))
         end
-        local canHover = v.interactive() and not window.members and window.id and window.id ~= ""
+        local canHover = not focusOnly and v.interactive() and not window.members and window.id and window.id ~= ""
         if canHover and hoverId == window.id then hoverCard = window end
         local input = {
             key = window.id, width = bodyWidth, height = rowHeight - 4,
@@ -384,7 +390,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
                     states[window.id] = not states[window.id]
                     v.render()
                 else
-                    windowAction(compositor.focusCommand(window.id), "focus")
+                    windows.focus(window.id)
                 end
             end,
         }
@@ -394,7 +400,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight)
             radius = v.dashboardStyle.radius or 10, border = "on_surface/0.15", borderWidth = 1,
         }
         local body
-        if v.interactive() and window.movable and not window.members and group.targets and group.targets[1] then
+        if not focusOnly and v.interactive() and window.movable and not window.members and group.targets and group.targets[1] then
             input.tooltip ..= " · Right-click to move"
             input.onRightClick = function()
                 movingId = window.id
@@ -436,6 +442,19 @@ end
 
 -- Leave room for scroll container padding even when only one row is visible.
 local WINDOW_SCROLL_INSET = 8
+
+-- The dock chooser uses the same opt-in snapshots and fallback icons as Dashboard.
+-- Limit its footprint to two rows so the launcher stays usable above it.
+function windows.picker(cards, width)
+    local preview = windowStyle() == "preview"
+    local rowHeight = preview and 84 or 58
+    local columns = math.min(#cards, math.max(1, math.floor(width / 340)))
+    local rows = {}
+    appendWindowCards(rows, { cards = cards }, columns, math.floor((width - WINDOW_SCROLL_INSET) / columns) - 6,
+        preview and "preview" or "details", rowHeight, true)
+    local height = math.min(2, #rows) * rowHeight + WINDOW_SCROLL_INSET
+    return ui.scroll({ key = "dock-windows", height = height }, rows)
+end
 
 local function outputColumns(width, style, rowHeight, gridHeight)
     local columns, longest = {}, 0

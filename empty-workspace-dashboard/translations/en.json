@@ -14,7 +14,7 @@
   "settings.show_footer_capsule": "Show footer capsule",
   "settings.track_usage": "Track application openings",
   "settings.track_usage_description": "Count new windows from all workspaces on this device. Turning this off stops collection without clearing saved counts.",
-  "settings.show_windows": "Show open windows in Dashboard mode",
+  "settings.show_windows": "Show open windows in Dashboard and Launchpad",
   "settings.window_min_rows": "Minimum visible window rows",
   "settings.window_min_rows_description": "Set to 0 to hide the section when no windows are open.",
   "settings.window_max_rows": "Maximum visible window rows",
