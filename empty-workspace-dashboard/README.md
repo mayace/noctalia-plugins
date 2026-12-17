@@ -67,19 +67,22 @@ The plugin checks the running shell and the rule on its own mapped surface. With
 
 ### Dashboard controls
 
-Switch to an empty workspace. Click the **grid button** in the header and choose **Compact**, **Dashboard** or **Launchpad** without clearing your search. Click the highlighted layout again to dismiss the chooser. The selected app stays selected when it’s available in the new list.
+Switch to an empty workspace. Click the **grid button** in the header and choose **Compact**, **Dashboard**, **Launchpad** or **Overview** without clearing your search. Click the highlighted layout again to dismiss the chooser. The selected app stays selected when it’s available in the new list.
 
 - **Compact** (default) shows Pinned, Recently opened, Most opened, then All applications in alphabetical order. Typing replaces these sections with one fuzzy search list.
 - **Dashboard** puts search at the top, followed by Pinned, Open windows, side-by-side Recently opened and Most opened cards, and a full-width All applications grid. If only one usage card is available, it fills the row. Click an entry or use **Tab / Shift+Tab** and **Enter** to open it.
 - **Launchpad** shows large, labeled app icons under a centered search field. Scroll the grid or type to filter it. Click a grid tile to launch the app, even if it’s already running. Hover over a tile to pin or unpin it.
+- **Overview** starts on **Windows**, with one card per open window across workspaces and monitors. Search by app name or window title and click a card or press **Enter** to focus it. Choose **Apps** to launch an app instead. Switching views keeps your search. If Windows has no matches, Enter does nothing; Overview only falls back to Apps automatically when there are no windows or window display is disabled.
 
-The **Launchpad dock** keeps pins in their saved order and shows other running apps after a divider. Search filters the grid, not the dock. Use the arrows to page through long lists.
+Overview uses icons by default. Choose **Preview** under **Default open window style** or use Dashboard’s photo button for optional snapshots. The same capture limits and privacy rules apply. For grouping, moving or closing windows, use Dashboard.
+
+The **Launchpad and Overview dock** keeps pins in their saved order and shows other running apps after a divider. Search filters the grid, not the dock. Use the arrows to page through long lists.
 
 - Click an idle pin to launch it. A dot means the app has an open window. Click a running app to focus its window.
 - A count means multiple windows are open. **Left-click or right-click** the icon to open the same app menu. The **Preview** window style enables snapshots in the window list; otherwise it uses icons.
 - **Right-click** any dock icon to open its menu, even if it has one window or none. Choose **New Window**, **Pin to Dock** or **Unpin from Dock**, or select an open window. Apps without a matching desktop entry only offer window selection. Right-click again, choose **Cancel**, type a search, or press **Esc** (with shortcut support) to dismiss the menu.
 - **Middle-click** requests a new window directly on builds with [button middle-click support](#optional-middle-click-support). Both paths prefer the desktop entry’s New Window or New Instance action. Otherwise they launch the app normally, which can focus an existing window for single-instance apps.
-- Unpinning a running app keeps it in the running section until its last window closes. Turn off **Show open windows in Dashboard and Launchpad** for a pins-only dock.
+- Unpinning a running app keeps it in the running section until its last window closes. Turn off **Show open windows in Dashboard, Launchpad and Overview** for a pins-only dock.
 
 In Dashboard, click **ⓘ** beside Settings in the top toolbar to enter **Help mode**. The dashboard keeps its visible sections and replaces their contents with a guide to the controls, including window layouts, monitor stickers and usage rankings. Active window options are highlighted. Click **ⓘ** again or press **Esc** (with shortcut support) to return without clearing your search.
 
@@ -87,11 +90,11 @@ Typing in Dashboard filters every visible section in place. Apps match by name, 
 
 Use the button beside **Pinned** or **All applications** to switch that grid between **Icons with names** (default) and **Icons only**. Each grid adapts to the available width and scrolls separately. Hover over a tile to see its full name and use the corner pin to pin or unpin it. The plugin remembers each grid’s choice independently of the other grid and the Open windows style.
 
-Use the sort buttons beside **All applications** in Dashboard or to the left of search in Launchpad to choose **Alphabetical** (A–Z, default), **Recently opened** (newest first) or **Most opened** (highest count first). The highlighted choice persists across restarts. Apps without recorded openings follow in alphabetical order. With no statistics, all three choices show A–Z. Sorting works even if the usage cards are hidden. While searching, the buttons disappear and results use fuzzy relevance. Clear the search to restore your sort order.
+Use the sort buttons beside **All applications** in Dashboard or to the left of search in Launchpad and Overview’s Apps view to choose **Alphabetical** (A–Z, default), **Recently opened** (newest first) or **Most opened** (highest count first). The highlighted choice persists across restarts. Apps without recorded openings follow in alphabetical order. With no statistics, all three choices show A–Z. Sorting works even if the usage cards are hidden. While searching, the buttons disappear and results use fuzzy relevance. Clear the search to restore your sort order.
 
 In Dashboard mode, hover over a pinned app and click the filled pin in the top-right corner to unpin it. In **Recently opened** and **Most opened**, click the pin at the end of a row to pin or unpin the app without launching it.
 
-**Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus` or `niri msg action focus-window --id`. Scroll for more windows. Turn off **Show open windows in Dashboard and Launchpad** in plugin settings to hide the section and running apps in the dock. Window titles stay in memory and do not require usage tracking.
+**Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus` or `niri msg action focus-window --id`. Scroll for more windows. Turn off **Show open windows in Dashboard, Launchpad and Overview** to hide the section, disable Overview’s Windows view and hide running apps in the dock. Window titles stay in memory and do not require usage tracking.
 
 Hover over an individual window card and click **×** in the top-right corner to close that window without focusing it first. Expand application groups to close individual windows. The dashboard doesn’t ask for confirmation, but the application can still prompt you to save changes.
 
@@ -132,7 +135,7 @@ With multiple monitors connected, **Flat → Icons only** adds a colored output 
 
 Noctalia settings are read-only to plugins. Header buttons save overrides without changing the Settings screen. Selecting the configured default clears an override, as does changing that default in Settings. Expanding an application group is temporary.
 
-In Dashboard or Launchpad, click **Maximize** to fill the same usable area as a maximized window, leaving reserved bars visible. Click **Restore** to return to the centered panel. These two layouts share the same maximization preference across workspaces and restarts. Compact mode stays the same size.
+In Dashboard, Launchpad or Overview, click **Maximize** to fill the same usable area as a maximized window, leaving reserved bars visible. Click **Restore** to return to the centered panel. These three layouts share the same maximization preference across workspaces and restarts. Compact mode stays the same size.
 
 The layouts omit hidden or empty sections unless you reserve rows for Open windows. Search works even if every section is hidden. The layout preference applies across monitors and restarts. If an output has less than 856 × 616 logical pixels available after scaling and reserved bars, it uses compact mode without changing your preference.
 
@@ -190,6 +193,6 @@ Rebuild Noctalia and run the patched shell to enable the shortcut. The plugin in
 ## Known limitations
 
 - Niri does not report the usable area in its event stream. The dashboard estimates it from logical output dimensions and mapped Noctalia bars, including their configured edge margins. Auto-hidden bars, docks and other applications’ reserved areas can leave gaps or cause clipping. If the layer query fails at startup, sizing falls back to the full logical output and editor detection waits for a successful query.
-- Overview or a Noctalia panel can leave the dashboard unfocused after dismissal. Switching to another empty workspace restores focus.
+- The compositor’s overview or a Noctalia panel can leave the dashboard unfocused after dismissal. Switching to another empty workspace restores focus.
 - Reconnecting an output can leave the dashboard on the wrong monitor. Reloading the plugin and switching workspaces can restore targeting.
 - GIO can report a successful launch even if an app exits immediately or activates a window elsewhere. Only workspace occupancy hides the dashboard. Repeated launches are suppressed while the helper runs and for one second after success.

@@ -5,6 +5,7 @@ local compact = require("./compact.luau")
 local dashboardLayout = require("./dashboard_layout.luau")
 local windows = require("./windows.luau")
 local launchpad = require("./launchpad.luau")
+local overview = require("./overview.luau")
 local controls = { confirming = false, choosingStyle = false, choosingLayout = false, showingHelp = false }
 local profile = noctalia.state.get("profile") or usage.restore(nil)
 local BATCH_SIZE = 8
@@ -24,6 +25,7 @@ local pins, recent, frequent = {}, {}, {}
 local catalog
 local byId = {}
 local matches = {}
+local windowMatches, windowIndex
 local query = ""
 local selected = 1
 local searchKey = outputName and noctalia.getConfig("visibility") ~= "focused" and ("search:" .. outputName)
@@ -104,9 +106,14 @@ end
 local function lastOpened(entry) return relativeTime(entry.lastOpened) end
 local function openCount(entry) return entry.count .. "×" end
 
+-- Overview's Apps view shares Launchpad's large tiles and dock.
+local function usesDock()
+    return layout == "launchpad" or layout == "overview"
+end
+
 -- Use the same grid density for rendering and scroll batches.
 local function gridColumns(icons)
-    if layout == "launchpad" then return launchpad.gridColumns(dashboardWidth) end
+    if usesDock() then return launchpad.gridColumns(dashboardWidth) end
     return dashboardLayout.gridColumns(dashboardWidth, icons)
 end
 
@@ -119,7 +126,7 @@ end
 -- Build the first page and rank matches for the effective layout.
 local function filter()
     local icons = profile.appIconsOnly
-    local rowHeight = layout == "launchpad" and launchpad.rowHeight or (icons and 44 or 64)
+    local rowHeight = usesDock() and launchpad.rowHeight or (icons and 44 or 64)
     resultLimit = layout == "compact" and BATCH_SIZE or gridColumns(icons) * math.ceil(dashboardHeight / rowHeight)
     scores = nil
     if query == "" then openWindows = allWindows end
@@ -154,7 +161,7 @@ local function filter()
         if left.score == right.score then return left.order < right.order end
         return left.score > right.score
     end)
-    if layout == "dashboard" then filterWindows() end
+    if layout == "dashboard" or layout == "overview" then filterWindows() end
     section("", results)
 end
 
@@ -200,7 +207,7 @@ local lookups, pendingIcons
 local function appIcon(app, color, size)
     size = size or 28
     -- Avoid upscaling cached list icons in Launchpad's larger tiles.
-    local large = layout == "launchpad"
+    local large = usesDock()
     local cache = large and "largeIconPath" or "iconPath"
     if app and app[cache] == nil then
         -- Leave CPU budget for catalog updates and asynchronous preview renders.
@@ -228,15 +235,20 @@ end
 local function searchInput()
     return ui.input({
         key = "search-" .. searchId, value = query, focus = focusSearch, flexGrow = layout ~= "compact" and 1 or nil,
-        placeholder = layout == "dashboard" and "Search applications and windows…" or "Search applications…",
+        placeholder = (layout == "dashboard" or layout == "overview") and "Search applications and windows…" or "Search applications…",
         onChange = function(text)
-            controls.dockGroup = nil
+            controls.dockGroup, controls.windowId = nil, nil
             query = text
             filter()
             render()
         end,
         onSubmit = function()
-            if matches[selected] then launch(matches[selected].app) end
+            if windowMatches then
+                local card = windowMatches[windowIndex]
+                if card then windows.focus(card.id) end
+            elseif matches[selected] then
+                launch(matches[selected].app)
+            end
         end,
     })
 end
@@ -266,6 +278,7 @@ local function view()
         catalog = catalog, byId = byId, matches = matches, selected = selected, resultLimit = resultLimit,
         query = query, scores = scores, pins = pins, hoveredPin = hoveredPin, recent = recent, frequent = frequent,
         allWindows = allWindows, openWindows = openWindows, failure = failure,
+        largeTiles = usesDock(), windowMatches = windowMatches, windowIndex = windowIndex,
         render = render, interactive = interactive, fail = fail, searchInput = searchInput, refocus = refocus,
         appIcon = appIcon, togglePin = togglePin, launch = launch, scrolled = scrolled,
         lastOpened = lastOpened, openCount = openCount,
@@ -285,13 +298,23 @@ render = function()
     end
     lookups, pendingIcons = 0, false
     if layout ~= "dashboard" then controls.showingHelp = false end
-    if layout ~= "launchpad" or controls.choosingLayout or controls.confirming or passive then
+    if not usesDock() or controls.choosingLayout or controls.confirming or passive then
         controls.dockGroup = nil
+    end
+    windowMatches, windowIndex = nil, nil
+    if layout == "overview" then
+        windowMatches, windowIndex = usage.overviewSelection(allWindows, openWindows, controls.overviewApps, controls.windowId)
+        if windowMatches then
+            local card = windowMatches[windowIndex]
+            controls.windowId = card and card.id
+        end
     end
     local current = view()
     windows.begin(current)
     local panel
-    if layout == "launchpad" then
+    if layout == "overview" then
+        panel = overview.panel(current, windows)
+    elseif layout == "launchpad" then
         panel = launchpad.panel(current, windows)
     elseif layout == "dashboard" then
         panel = dashboardLayout.panel(current, windows)
@@ -331,7 +354,7 @@ function onKey(chord, pressed, repeated)
         return
     end
     if chord == "ctrl+shift+p" then
-        if not repeated and matches[selected] then togglePin(matches[selected].app) end
+        if not repeated and not windowMatches and matches[selected] then togglePin(matches[selected].app) end
         return
     elseif chord == "Escape" then
         if repeated then return end
@@ -342,9 +365,15 @@ function onKey(chord, pressed, repeated)
             return
         end
         controls.confirming = false
+        controls.windowId = nil
         query = ""
         searchId += 1 -- Recreate the uncontrolled input to clear and refocus it.
         filter()
+    elseif windowMatches then
+        if #windowMatches == 0 then return end
+        local forward = chord == "Down" or chord == "ctrl+n"
+        local index = math.clamp(windowIndex + (forward and 1 or -1), 1, #windowMatches)
+        controls.windowId = windowMatches[index].id
     elseif #matches > 0 then
         local forward = chord == "Down" or chord == "ctrl+n"
         selected = math.clamp(selected + (forward and 1 or -1), 1, #matches)
@@ -384,14 +413,17 @@ end
 
 noctalia.state.watch("openWindows", function(value)
     allWindows = value
-    if layout == "dashboard" then filterWindows() end
-    -- Launchpad's dock always reflects the full snapshot, independent of search.
+    if layout == "dashboard" or layout == "overview" then filterWindows() end
+    -- The dock always reflects the full snapshot, independent of search.
     if layout ~= "compact" then render() end
 end)
 
 noctalia.state.watch("profile", function(value)
     local sortChanged = layout ~= "compact" and query == "" and profile.appSort ~= value.appSort
-    if profile.layout ~= value.layout then controls.choosingLayout = false end
+    if profile.layout ~= value.layout then
+        controls.choosingLayout, controls.dockGroup = false, nil
+        controls.overviewApps, controls.windowId = false, nil
+    end
     profile = value
     refresh(sortChanged)
 end)
@@ -439,6 +471,7 @@ local function watchPersistentViews()
             query, savedQuery, savedSelection = "", "", 1
             searchId += 1
             controls.showingHelp, controls.choosingStyle, controls.confirming, controls.choosingLayout = false, false, false, false
+            controls.overviewApps, controls.windowId = false, nil
             filter()
         end
         if inactive or workspace ~= id then

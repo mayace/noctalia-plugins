@@ -23,7 +23,7 @@ end
 
 -- The service and saved profile must accept the same launcher layouts.
 function usage.validLayout(value)
-    return value == "compact" or value == "dashboard" or value == "launchpad"
+    return value == "compact" or value == "dashboard" or value == "launchpad" or value == "overview"
 end
 
 -- Only the effective layout falls back when usable dimensions are missing or small.
@@ -180,6 +180,21 @@ function usage.filterWindows(groups, scores, matchesText)
         end
     end
     return result
+end
+
+-- A nil list selects Apps. An empty list keeps Windows active during a failed
+-- search, so Enter cannot accidentally launch a hidden application result.
+-- Preserve selection by compositor ID across window additions and reordering.
+function usage.overviewSelection(allGroups, filteredGroups, showApps, selectedId)
+    if showApps or #allGroups == 0 then return nil, nil end
+    local cards, index = {}, 1
+    for _, group in ipairs(filteredGroups) do
+        for _, card in ipairs(group.cards) do
+            table.insert(cards, card)
+            if card.id == selectedId then index = #cards end
+        end
+    end
+    return cards, index
 end
 
 function usage.groupingEnabled(profile, default, scope, id)

@@ -16,7 +16,7 @@ local function header(v)
     local wide = v.controls.choosingLayout or v.controls.confirming
     local side = math.max(180, math.floor((v.dashboardWidth - 2 * PAD - 440) / 2))
     local sort = {}
-    if noctalia.getConfig("show_all") and not wide then apps.addSortButtons(v, sort) end
+    if not v.windowMatches and noctalia.getConfig("show_all") and not wide then apps.addSortButtons(v, sort) end
     return ui.row({ align = "center", gap = 12 }, {
         ui.row({ width = wide and 0 or side, align = "center", gap = 4 }, sort),
         v.searchInput(),
@@ -24,13 +24,21 @@ local function header(v)
     })
 end
 
--- Pass the controller's window handlers to the dock; search only filters the grid.
-function launchpad.panel(v, windows)
+-- Overview supplies a view switcher and a window grid builder. Without them,
+-- Launchpad shows only apps. Build the dock first to prioritize its previews.
+function launchpad.panel(v, windows, switcher, windowGrid)
     local content = { header(v) }
-    local strip = dock.panel(v, windows, v.dashboardWidth - 2 * PAD)
-    table.insert(content, apps.grid(v, launchpad.gridColumns(v.dashboardWidth)))
+    local width = v.dashboardWidth - 2 * PAD
+    local strip = dock.panel(v, windows, width)
+    if switcher then table.insert(content, switcher) end
+    if v.windowMatches then
+        table.insert(content, windowGrid(v, windows, width))
+    else
+        table.insert(content, apps.grid(v, launchpad.gridColumns(v.dashboardWidth)))
+    end
     if strip then table.insert(content, strip) end
     local hint = "↑ ↓ Select   ·   Enter Open   ·   Ctrl+Shift+P Pin   ·   Esc Clear"
+    if v.windowMatches then hint = "↑ ↓ Select   ·   Enter Focus window   ·   Esc Clear" end
     if v.controls.dockGroup then
         hint = "Right-click the icon or choose Cancel to close"
     end

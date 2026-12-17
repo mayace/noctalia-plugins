@@ -1,6 +1,6 @@
 # Empty Workspace Dashboard architecture
 
-See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md) for installation and behavior. `dashboard.luau` controls all three layouts. `dashboard_layout.luau` draws **only Dashboard**.
+See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md) for installation and behavior. `dashboard.luau` controls all four layouts. `dashboard_layout.luau` draws **only Dashboard**.
 
 ## File map
 
@@ -15,7 +15,8 @@ See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md
 | `dashboard.luau` | Resolve the effective layout, watch state, handle search, keyboard input, focus, icon lookup and launching. |
 | `compact.luau` | Compose Compact's header, search, result rows and hint. |
 | `dashboard_layout.luau` | Compose Dashboard's cards and footer; allocate space for pins, windows, rankings and the app grid. |
-| `launchpad.luau` | Center search, size the large-icon grid and place the shared dock. |
+| `launchpad.luau` | Compose the shared search header, app grid, dock and footer for Launchpad and Overview. |
+| `overview.luau` | Switch between Windows and Apps and render the scrollable window grid. `usage.overviewSelection` distinguishes the Apps fallback from an empty window search. |
 | `dock.luau` | Page pins and running apps, handle dock clicks and inline menus, and delegate focus and window selection to `windows.luau`. |
 | `apps.luau`, `toolbar.luau` | Render shared tiles, sorting, scrollable results, the layout chooser and help labels. |
 | `windows.luau` | Render the window section and own grouping expansion, move/drag, close, hover and preview interactions. |
@@ -28,7 +29,7 @@ See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md
 
 1. The service publishes `catalog`, `profile`, `areas` and `openWindows` via `noctalia.state`. Layers send requests such as `togglePin` and `setLayout` back to the service. Only the service writes `profile.json`.
 2. The controller filters results and builds a render snapshot (`v`) containing the current data, dimensions and callbacks. The toolbar shares a small mutable `controls` table with keyboard handlers. Search stays in the controller because its keyed input must retain focus through redraws.
-3. `windows.begin` clears frame-local candidates. Dashboard builds the window section. Launchpad uses `usage.dockEntries` to merge unfiltered `allWindows` with visible pins, independent of Dashboard grouping. Its chooser uses focus-only cards. `windows.finish` reconciles preview requests even after the chooser closes or the layout changes. The controller applies output opacity and submits the final tree to the layer.
+3. `windows.begin` clears frame-local candidates. Dashboard builds the window section. Launchpad and Overview use `usage.dockEntries` to merge unfiltered `allWindows` with visible pins, independent of Dashboard grouping. The dock chooser uses focus-only cards. `windows.snapshot` deduplicates its preview requests with Overview’s main grid. `windows.finish` reconciles preview requests even after the chooser closes or the layout changes. The controller applies output opacity and submits the final tree to the layer.
 4. On supported hosts the same layer can change from focused to passive without being recreated. Keep input and capture checks live, not captured at card creation. Losing focus clears pointer state; leaving the workspace also resets search and temporary group expansion.
 
 ## Adding a layout

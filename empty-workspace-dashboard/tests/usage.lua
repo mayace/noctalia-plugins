@@ -61,6 +61,9 @@ assert(usage.effectiveLayout(launchpad.layout, nil) == "compact")
 assert(usage.effectiveLayout(launchpad.layout, { width = 855, height = 800 }) == "compact")
 assert(usage.effectiveLayout(launchpad.layout, { width = 1024, height = 615 }) == "compact")
 assert(usage.effectiveLayout(launchpad.layout, { width = 856, height = 616 }) == "launchpad")
+local overview = usage.restore({ layout = "overview" })
+assert(overview.layout == "overview" and usage.restore(overview).layout == "overview")
+assert(usage.effectiveLayout(overview.layout, { width = 855, height = 800 }) == "compact")
 assert(profile.maximized == false and usage.restore({ maximized = "true" }).maximized == false)
 profile.maximized = true
 assert(usage.restore(profile).maximized == true)
@@ -235,6 +238,18 @@ local dockGroups = {
     { cards = { { id = "1", app = "editor" }, { id = "2", app = "browser" }, { id = "3", appId = "editor" } } },
     { cards = { { id = "4", app = "browser" }, { id = "5", appId = "editor" }, { id = "6" }, { id = "7" } } },
 }
+-- Overview falls back only when the underlying snapshot is empty, not after filtering.
+assert(usage.overviewSelection({}, {}, false) == nil)
+assert(usage.overviewSelection(dockGroups, dockGroups, true) == nil)
+local empty = usage.overviewSelection(dockGroups, {}, false)
+assert(empty and #empty == 0)
+local visibleWindows, active = usage.overviewSelection(dockGroups, dockGroups, false, "4")
+assert(#visibleWindows == 7 and active == 4 and visibleWindows[active].id == "4")
+visibleWindows, active = usage.overviewSelection(dockGroups, { dockGroups[2] }, false, "4")
+assert(active == 1 and visibleWindows[active].id == "4")
+visibleWindows, active = usage.overviewSelection(dockGroups, { dockGroups[1] }, false, "4")
+assert(active == 1 and visibleWindows[active].id == "1")
+
 local dock = usage.dockEntries(pins, dockGroups)
 assert(#dock == 6 and dock[1].pinned and dock[1].app == "idle" and #dock[1].windows == 0)
 assert(dock[2].pinned and #dock[2].windows == 2 and dock[2].windows[2].id == "4")

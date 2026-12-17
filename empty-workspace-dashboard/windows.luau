@@ -278,9 +278,20 @@ local function hoverPanel(window, width, height)
     })
 end
 
+-- The dock and Overview can show the same window. Share the existing opt-in
+-- batch and never expose a previous capture to a passive output.
+function windows.snapshot(id)
+    if not v.interactive() or windowStyle() ~= "preview" or not id or id == "" then return nil end
+    if not table.find(previewIds, id) then
+        if #previewIds >= 12 then return nil end
+        table.insert(previewIds, id)
+    end
+    return previewPaths[id]
+end
+
+-- Compose the compact inline preview used by Dashboard and the dock.
 local function previewCard(window, title, icon, width)
-    if #previewIds < 12 and window.id and window.id ~= "" then table.insert(previewIds, window.id) end
-    local path = previewPaths[window.id]
+    local path = windows.snapshot(window.id)
     return {
         ui.row({ width = 102, height = 68, radius = 6, fill = v.dashboardStyle.segment, align = "center", justify = "center" }, {
             path and ui.image({ path = path, width = 102, height = 68, fit = "contain" }) or icon,

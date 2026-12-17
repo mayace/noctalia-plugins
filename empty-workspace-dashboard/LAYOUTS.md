@@ -7,7 +7,7 @@ A **layout** determines what occupies the workspace and how users navigate it. A
 | Compact | Find an app by typing | Available, default |
 | Dashboard | Browse apps and windows together | Available |
 | Launchpad | Browse a spacious application grid | Available |
-| Overview | Switch between open windows | Planned |
+| Overview | Switch between open windows | Available |
 
 ## Compact — search first
 
@@ -21,7 +21,7 @@ Recently opened / Most opened / All apps
 [ Keyboard hints                         ]
 ```
 
-One scrolling list. Typing replaces the sections with fuzzy matches. Compact also serves as the fallback when Dashboard or Launchpad has less than 856 × 616 usable logical pixels. This does not change the saved preference.
+One scrolling list. Typing replaces the sections with fuzzy matches. Compact also serves as the fallback when Dashboard, Launchpad or Overview has less than 856 × 616 usable logical pixels. This does not change the saved preference.
 
 ## Dashboard — everything in view
 
@@ -50,16 +50,17 @@ The Windows 11-inspired layout filters sections in place. Hidden or unavailable 
 
 The macOS-inspired grid uses large labeled icons and centered search. Usage rankings are sort choices rather than separate cards. Search filters only the grid. The dock merges visible pins with running apps across monitors, pages long lists and disappears with the launcher. Click a running icon to switch windows, or choose from its individual windows when a count appears. Right-click for New Window, pinning and window selection. Middle-click requests a new window on supported builds. Grid tiles still launch apps normally. Use Dashboard for moving or closing windows. Launchpad shares Dashboard’s sort order, maximize setting and style, but not its icon-only option.
 
-## Overview — windows first (planned)
+## Overview — windows first
 
 ```text
-         [ Search… ]   [ Windows | Apps ]
+                 [ Search… ]
+              [ Windows | Apps ]
      [ Window on WS 1 ] [ Window on WS 2 ]
      [ Window on WS 3 ] [ Window on WS 4 ]
-               [ Pinned app dock ]
+           [ Pins • (2) | Running • ]
 ```
 
-Adapt GNOME Activities to an empty workspace: prioritize windows on other workspaces and monitors. Fall back to Apps if windows are disabled or none are open. Preserve the query when switching views. Keep previews opt-in and use icons when snapshots are unavailable.
+This GNOME Activities-inspired layout shows individual windows across workspaces and monitors. Each card has a title, location and optional preview, with an app icon as fallback. Clicking or pressing Enter focuses a window. Apps reuses Launchpad’s grid. Both views share a query and dock. When no windows exist or window display is disabled, Apps becomes the fallback. A query with no matching windows leaves Windows active.
 
 ## Styles and window options
 

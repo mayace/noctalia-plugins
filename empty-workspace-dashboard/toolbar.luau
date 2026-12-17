@@ -30,7 +30,7 @@ end
 
 -- Highlight the saved preference, even if this output has fallen back to Compact.
 local function layoutChoices(v, controls)
-    for _, label in ipairs({ "Compact", "Dashboard", "Launchpad" }) do
+    for _, label in ipairs({ "Compact", "Dashboard", "Launchpad", "Overview" }) do
         local name = string.lower(label)
         table.insert(controls, ui.button({
             key = "layout-" .. name, text = label, controlSize = "sm",
@@ -48,7 +48,7 @@ local function layoutChoices(v, controls)
     end
 end
 
--- Dashboard embeds search; Compact and Launchpad position it independently.
+-- Only Dashboard embeds search inside the toolbar.
 function toolbar.header(v, search)
     local profile, dashboard = v.profile, v.dashboard
     local controlsState = v.controls

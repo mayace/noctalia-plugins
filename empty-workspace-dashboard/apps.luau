@@ -23,7 +23,7 @@ end
 
 -- Large tiles keep the same hover target and pin behavior as Dashboard.
 function apps.tile(v, app, key, icons, active)
-    local large = v.layout == "launchpad"
+    local large = v.largeTiles
     local width, corner = large and apps.largeWidth or (icons and 64 or 94), icons and 18 or 26
     local color = active and "on_primary" or "on_surface"
     local content = {
@@ -83,7 +83,7 @@ end
 
 -- Use the layout's measured column count for both partial rows and scroll batches.
 function apps.grid(v, columns)
-    local large = v.layout == "launchpad"
+    local large = v.largeTiles
     local icons = not large and v.profile.appIconsOnly
     local rows, cells = {}, {}
     local limit = math.min(v.resultLimit, #v.matches)
