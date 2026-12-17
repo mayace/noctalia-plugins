@@ -21,14 +21,32 @@ function usage.validAppSort(value)
     return value == "name" or value == "recent" or value == "frequent"
 end
 
-usage.windowSortModes = { "default", "application", "monitor", "workspace", "title" }
+usage.windowSortModes = { "application", "monitor", "workspace", "title" }
 
--- Validate both saved preferences and requests from dashboard layers.
-function usage.validWindowSort(value)
-    for _, mode in ipairs(usage.windowSortModes) do
-        if value == mode then return true end
+-- Keep existing single-mode profile strings valid as one-level chains.
+-- Explicit levels take precedence over the primary mode's original tie-breakers.
+local sortDefaults = {
+    application = { "title" }, monitor = { "workspace", "application", "title" },
+    workspace = { "monitor", "application", "title" }, title = {},
+}
+
+-- Decode a saved chain, rejecting unknown, empty or repeated levels.
+-- Include implicit tie-breakers only for sorting, not for editing the chain.
+function usage.windowSortLevels(value, includeDefaults)
+    if value == "default" then return {} end
+    if type(value) ~= "string" or value == "" then return nil end
+    local levels, seen = {}, {}
+    for level in string.gmatch(value .. ",", "([^,]*),") do
+        if not sortDefaults[level] or seen[level] then return nil end
+        table.insert(levels, level)
+        seen[level] = true
     end
-    return false
+    if includeDefaults then
+        for _, level in ipairs(sortDefaults[levels[1]]) do
+            if not seen[level] then table.insert(levels, level) end
+        end
+    end
+    return levels
 end
 
 -- The service and saved profile must accept the same launcher layouts.
@@ -64,7 +82,7 @@ function usage.restore(saved)
         end
     end
     if usage.validAppSort(saved.appSort) then profile.appSort = saved.appSort end
-    if usage.validWindowSort(saved.windowSort) then profile.windowSort = saved.windowSort end
+    if usage.windowSortLevels(saved.windowSort) then profile.windowSort = saved.windowSort end
     profile.appIconsOnly = saved.appIconsOnly == true
     profile.pinIconsOnly = saved.pinIconsOnly == true
     profile.maximized = saved.maximized == true
@@ -228,35 +246,27 @@ function usage.setGrouping(profile, default, scope, id, enabled)
 end
 
 -- Sort one Dashboard section without changing the shared compositor list.
--- byId supplies desktop display names; the original position breaks ties.
-function usage.sortedWindows(cards, mode, byId)
-    if mode == "default" or #cards < 2 then return cards end
+-- chain lists keys in priority order; byId supplies desktop display names.
+function usage.sortedWindows(cards, chain, byId)
+    if chain == "default" or #cards < 2 then return cards end
+    local levels = usage.windowSortLevels(chain, true)
+    if not levels then return cards end
     local sorted, keys = {}, {}
     for i, card in ipairs(cards) do
         local app = byId[card.app]
-        local name = string.lower((app and app.name) or card.fallback)
-        local title = string.lower(card.title or card.fallback)
-        local workspace = card.index or math.huge
-        local key
-        if mode == "monitor" then
-            key = { card.output, workspace, name, title, i }
-        elseif mode == "workspace" then
-            key = { workspace, card.output, name, title, i }
-        elseif mode == "application" then
-            key = { name, title, i }
-        elseif mode == "title" then
-            key = { title, i }
-        else
-            return cards
-        end
-        sorted[i], keys[card] = card, key
+        sorted[i] = card
+        keys[card] = {
+            application = string.lower((app and app.name) or card.fallback),
+            title = string.lower(card.title or card.fallback),
+            monitor = card.output, workspace = card.index or math.huge, position = i,
+        }
     end
     table.sort(sorted, function(a, b)
         local left, right = keys[a], keys[b]
-        for i = 1, #left do
-            if left[i] ~= right[i] then return left[i] < right[i] end
+        for _, level in ipairs(levels) do
+            if left[level] ~= right[level] then return left[level] < right[level] end
         end
-        return false
+        return left.position < right.position
     end)
     return sorted
 end

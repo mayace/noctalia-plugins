@@ -282,7 +282,19 @@ do
     assert(order("monitor") == "53142")
     assert(order("workspace") == "53214")
     assert(order("title") == "32541")
+    assert(order("application,monitor,workspace,title") == "52431")
+    assert(order("monitor,application") == "54312")
+    assert(order("workspace,application,monitor,title") == "52314")
+    assert(order("title,monitor") == "35241")
     assert(order("default") == "12345")
+    local chain = "application,monitor,workspace,title"
+    local sorted = usage.sortedWindows(source, chain, catalog)
+    local expanded = usage.applicationCards(sorted, { ["desktop:b"] = true })
+    assert(expanded[1].app == "b" and expanded[2].id == "5" and expanded[3].id == "2")
+    assert(usage.restore({ windowSort = chain }).windowSort == chain)
+    for _, invalid in ipairs({ "", "application,monitor,application", "title,default", "monitor,", ",title", "title,,workspace" }) do
+        assert(usage.restore({ windowSort = invalid }).windowSort == "default")
+    end
     local grouped = usage.applicationCards(usage.sortedWindows(source, "title", catalog), { ["desktop:a"] = true })
     assert(grouped[1].app == "a" and grouped[2].id == "3" and grouped[3].id == "1")
     assert(usage.restore({ windowSort = "invalid" }).windowSort == "default")

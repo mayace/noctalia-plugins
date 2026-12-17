@@ -125,24 +125,43 @@ local function dropTargets(group)
 end
 
 local sortLabels = {
-    default = "Default", application = "Application", monitor = "Monitor",
+    application = "Application", monitor = "Monitor",
     workspace = "Workspace", title = "Window title",
 }
 
--- Reuse the layout/style space so opening the menu doesn't shift the grid.
-local function sortMenu(current)
+-- Show only the levels explicitly chosen by the user.
+local function sortSummary(levels)
+    local labels = {}
+    for i, level in ipairs(levels) do labels[i] = sortLabels[level] end
+    return #labels > 0 and table.concat(labels, " → ") or "Default"
+end
+
+-- Keep selected levels in priority order, followed by unused choices.
+local function sortMenu(levels)
     local items = {}
-    for _, mode in ipairs(usage.windowSortModes) do
+    local function addButton(level, position)
+        local label = sortLabels[level]
         table.insert(items, ui.button({
-            key = "window-sort:" .. mode, text = sortLabels[mode], controlSize = "sm",
-            variant = mode == current and "primary" or "ghost",
+            key = "window-sort:" .. level, controlSize = "sm",
+            text = position and (position .. ". " .. label .. " ×") or label,
+            tooltip = position and ("Remove " .. label) or ("Add " .. label .. " to sort order"),
+            variant = position and "primary" or "ghost",
             onClick = function()
-                choosingSort = false
-                if mode == current then return v.render() end
-                noctalia.state.set("setWindowSort", mode)
+                local nextLevels = table.clone(levels)
+                if position then table.remove(nextLevels, position) else table.insert(nextLevels, level) end
+                noctalia.state.set("setWindowSort", #nextLevels > 0 and table.concat(nextLevels, ",") or "default")
             end,
         }))
     end
+    for i, level in ipairs(levels) do addButton(level, i) end
+    for _, level in ipairs(usage.windowSortModes) do
+        if not table.find(levels, level) then addButton(level) end
+    end
+    table.insert(items, ui.button({
+        key = "window-sort:reset", text = "Reset", controlSize = "sm", variant = "ghost",
+        tooltip = "Restore compositor order",
+        onClick = function() noctalia.state.set("setWindowSort", "default") end,
+    }))
     return ui.row({ align = "center", gap = 2 }, items)
 end
 
@@ -159,11 +178,11 @@ local function overviewHeader(layout)
             middle = dropTargets(group)
         end
     end
-    local current = v.profile.windowSort or "default"
+    local levels = usage.windowSortLevels(v.profile.windowSort) or {}
     local sortButton = ui.button({
         key = "window-sort", glyph = "sort-ascending-letters", controlSize = "sm",
-        tooltip = choosingSort and "Cancel sorting" or "Sort windows · " .. sortLabels[current],
-        variant = (choosingSort or current ~= "default") and "primary" or "ghost",
+        tooltip = choosingSort and "Close sort menu" or "Sort windows · " .. sortSummary(levels),
+        variant = (choosingSort or #levels > 0) and "primary" or "ghost",
         onClick = function()
             choosingSort = not choosingSort
             v.render()
@@ -172,7 +191,7 @@ local function overviewHeader(layout)
     if choosingSort then
         return ui.row({ align = "center", gap = 8 }, {
             windowHeading("Open windows", count), groupingButton({}), sortButton,
-            styles.rule(v.dashboardStyle), sortMenu(current),
+            styles.rule(v.dashboardStyle), sortMenu(levels),
         })
     end
     local controls = {}
@@ -212,7 +231,7 @@ local function overviewHeader(layout)
     table.insert(help.window_layout, toolbar.helpLine("photo", hoverEnabled and "Hover a window for a larger preview"
         or "Enable hover previews in Settings", hoverEnabled))
     table.insert(help.window_layout, toolbar.helpLine("x", "Hover an individual window and click × to close it."))
-    table.insert(help.window_style, toolbar.helpLine("sort-ascending-letters", "Sort windows · " .. sortLabels[current], current ~= "default"))
+    table.insert(help.window_style, toolbar.helpLine("sort-ascending-letters", "Sort windows · " .. sortSummary(levels), #levels > 0))
     local guide = ui.column({ key = "window-guide", padding = 6, radius = 8, fill = v.dashboardStyle.segment }, {
         ui.row({ gap = 12 }, {
             ui.column({ flexGrow = 1 }, help.window_layout),

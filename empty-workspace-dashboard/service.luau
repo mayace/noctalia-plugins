@@ -36,9 +36,9 @@ noctalia.state.watch("setAppSort", function(mode)
     save()
 end)
 
-noctalia.state.watch("setWindowSort", function(mode)
-    if not usage.validWindowSort(mode) or mode == profile.windowSort then return end
-    profile.windowSort = mode
+noctalia.state.watch("setWindowSort", function(chain)
+    if chain == profile.windowSort or not usage.windowSortLevels(chain) then return end
+    profile.windowSort = chain
     save()
 end)
 

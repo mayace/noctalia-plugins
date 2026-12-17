@@ -100,15 +100,20 @@ Hover over an individual window card and click **×** in the top-right corner to
 
 In plugin settings, **Minimum visible window rows** (0–10, default **0**) and **Maximum visible window rows** (1–10, default **2**) control when scrolling starts. By default, the section hides when no windows are open, grows from one to two rows, then scrolls. A positive minimum reserves rows even when empty. Set both values to **2** to reserve two rows. If the minimum exceeds the maximum, the minimum wins. Headings don’t count as rows. Available space can limit how many rows fit.
 
-Click the **sort button** beside the stack in **Open windows** to replace the layout and style controls with these choices. Select one to apply it immediately, or click the sort button again to cancel.
+Click the **sort button** beside the stack in **Open windows**. Choose up to four levels in priority order. For example, click **Application → Monitor → Workspace → Window title** to keep each app’s windows together, then order them by monitor, workspace number and finally title A–Z.
 
-| Sort by | Order |
+Numbered buttons show the active order. Click a numbered button to remove that level, then select it again to move it to the end. **Reset** restores compositor order. Each change takes effect immediately. Click the sort button again to close the menu.
+
+Explicit levels always come first. If windows still tie, the first level determines which remaining fields break the tie, skipping fields already selected:
+
+| First level | Automatic tie-breakers |
 | --- | --- |
-| **Default** | Compositor order |
-| **Application** | Application name A–Z, then window title |
-| **Monitor** | Monitor name, workspace number, then application |
-| **Workspace** | Workspace number, monitor name, then application |
-| **Window title** | Window title A–Z |
+| **Application** | Window title |
+| **Monitor** | Workspace number → application → window title |
+| **Workspace** | Monitor name → application → window title |
+| **Window title** | None |
+
+Any remaining ties keep compositor order.
 
 **Flat** sorts the whole grid. Other layouts sort within each monitor or workspace, leaving headings in place. With application grouping enabled, the first window in the sorted list determines each group’s position. Expand a group to see its windows in the selected order. The Dashboard remembers this choice across restarts, independently of **All applications**. It doesn’t reorder Overview or the dock.
 
