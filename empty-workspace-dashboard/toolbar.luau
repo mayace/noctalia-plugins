@@ -21,19 +21,44 @@ end
 function toolbar.guide(profile)
     local items = {}
     if next(profile.stats) then table.insert(items, toolbar.helpLine("history-off", "Reset stats")) end
-    table.insert(items, toolbar.helpLine("list", "Compact"))
+    table.insert(items, toolbar.helpLine("layout-grid", "Layout"))
     table.insert(items, toolbar.helpLine("palette", "Style"))
     table.insert(items, profile.maximized and toolbar.helpLine("minimize", "Restore") or toolbar.helpLine("maximize", "Maximize"))
     table.insert(items, toolbar.helpLine("settings", "Settings"))
     return ui.row({ flexGrow = 1, gap = 12, align = "center" }, items)
 end
 
--- Both layouts share controls; Compact puts its search field below this row.
+-- Highlight the saved preference, even if this output has fallen back to Compact.
+local function layoutChoices(v, controls)
+    for _, label in ipairs({ "Compact", "Dashboard", "Launchpad" }) do
+        local name = string.lower(label)
+        table.insert(controls, ui.button({
+            key = "layout-" .. name, text = label, controlSize = "sm",
+            variant = name == v.profile.layout and "primary" or "ghost",
+            onClick = function()
+                v.controls.choosingLayout = false
+                v.refocus()
+                if name == v.profile.layout then
+                    v.render()
+                else
+                    noctalia.state.set("setLayout", name)
+                end
+            end,
+        }))
+    end
+end
+
+-- Dashboard embeds search; Compact and Launchpad position it independently.
 function toolbar.header(v, search)
     local profile, dashboard = v.profile, v.dashboard
     local controlsState = v.controls
     local controls = {}
     if search then table.insert(controls, search) end
+    if controlsState.choosingLayout then
+        layoutChoices(v, controls)
+        if dashboard then return bar(controls, v.dashboardStyle) end
+        return ui.row({ align = "center", gap = 6, justify = "center" }, controls)
+    end
     if dashboard and controlsState.choosingStyle then
         for _, label in ipairs(styles.names) do
             local name = string.lower(label)
@@ -53,12 +78,12 @@ function toolbar.header(v, search)
         end
         return bar(controls, v.dashboardStyle)
     end
-    if controlsState.confirming or not search then
+    if controlsState.confirming or v.layout == "compact" then
         table.insert(controls, ui.label({
             text = controlsState.confirming and "Clear usage statistics?" or "Applications", color = "on_surface", fontSize = 18,
         }))
     end
-    if not search then table.insert(controls, ui.spacer({ flexGrow = 1 })) end
+    if v.layout == "compact" then table.insert(controls, ui.spacer({ flexGrow = 1 })) end
     if controlsState.confirming then
         table.insert(controls, ui.button({ text = "Cancel", controlSize = "sm", onClick = function()
             controlsState.confirming = false
@@ -81,18 +106,15 @@ function toolbar.header(v, search)
             end,
         }))
     end
-    local prefersDashboard = profile.layout == "dashboard"
-    local tooltip = prefersDashboard and "Switch to compact layout" or "Switch to dashboard layout"
-    if prefersDashboard and not dashboard then
-        tooltip = "Keep compact layout (not enough space for dashboard here)"
-    end
+    local tooltip = profile.layout == v.layout and "Choose launcher layout"
+        or "Choose launcher layout (using Compact because space is limited)"
     table.insert(controls, ui.button({
-        key = "layout", glyph = prefersDashboard and "list" or "layout-grid", variant = "ghost", controlSize = "sm",
+        key = "layout", glyph = "layout-grid", variant = "ghost", controlSize = "sm",
         tooltip = tooltip,
         onClick = function()
-            v.refocus()
-            controlsState.showingHelp = false
-            noctalia.state.set("setLayout", prefersDashboard and "compact" or "dashboard")
+            controlsState.confirming, controlsState.showingHelp = false, false
+            controlsState.choosingLayout = true
+            v.render()
         end,
     }))
     if dashboard then
@@ -106,14 +128,18 @@ function toolbar.header(v, search)
                 v.render()
             end,
         }))
+    end
+    if v.layout ~= "compact" then
         table.insert(controls, ui.button({
             key = "maximize", glyph = profile.maximized and "minimize" or "maximize", variant = "ghost", controlSize = "sm",
-            tooltip = profile.maximized and "Restore dashboard" or "Maximize dashboard",
+            tooltip = profile.maximized and "Restore launcher" or "Maximize launcher",
             onClick = function()
                 v.refocus()
                 noctalia.state.set("setMaximized", not profile.maximized)
             end,
         }))
+    end
+    if dashboard then
         table.insert(controls, ui.button({
             key = "dashboard-help", glyph = "info-circle", controlSize = "sm",
             variant = controlsState.showingHelp and "primary" or "ghost",

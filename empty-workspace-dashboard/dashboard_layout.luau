@@ -21,21 +21,7 @@ end
 
 local function sectionTitle(v, title, icons, request)
     local controls = { styles.heading(v.dashboardStyle, title), styles.rule(v.dashboardStyle) }
-    if request == "setAppIconsOnly" and v.query == "" then
-        local function sortButton(mode, glyph, tooltip)
-            table.insert(controls, ui.button({
-                key = "sort:" .. mode, glyph = glyph, tooltip = tooltip, controlSize = "sm",
-                variant = v.profile.appSort == mode and "primary" or "ghost",
-                onClick = function()
-                    v.refocus()
-                    noctalia.state.set("setAppSort", mode)
-                end,
-            }))
-        end
-        sortButton("name", "sort-ascending-letters", "Alphabetical (A–Z)")
-        sortButton("recent", "history", "Recently opened first")
-        sortButton("frequent", "chart-bar", "Most opened first")
-    end
+    if request == "setAppIconsOnly" then appViews.addSortButtons(v, controls) end
     if request then
         table.insert(controls, ui.button({
             key = request, glyph = icons and "list-details" or "apps", controlSize = "sm",
@@ -56,25 +42,16 @@ local function gridGuide(icons, text)
     })
 end
 
+-- Wrap the shared results grid or its help guide in a Dashboard card.
 local function appList(v)
     if v.showingHelp then
         local title = sectionTitle(v, "All applications", v.profile.appIconsOnly, "setAppIconsOnly")
         return sectionCard(v, "list", title, gridGuide(v.profile.appIconsOnly,
             "Click to launch, pin in the corner. Sort by name, last opened or opening count outside search."), nil, 1)
     end
-    local rows, cells = {}, {}
-    local limit = math.min(v.resultLimit, #v.matches)
     local columns = layout.gridColumns(v.dashboardWidth, v.profile.appIconsOnly)
-    for index = 1, limit do
-        local item = v.matches[index]
-        table.insert(cells, appViews.tile(v, item.app, item.key, v.profile.appIconsOnly, index == v.selected))
-        if #cells == columns or index == limit then
-            table.insert(rows, ui.row({ gap = 4 }, cells))
-            cells = {}
-        end
-    end
     local top = sectionTitle(v, "All applications", v.profile.appIconsOnly, "setAppIconsOnly")
-    return sectionCard(v, "list", top, appViews.results(v, rows), nil, 1)
+    return sectionCard(v, "list", top, appViews.grid(v, columns), nil, 1)
 end
 
 local function pinGrid(v)

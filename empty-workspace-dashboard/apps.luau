@@ -1,5 +1,5 @@
 -- Shared app controls. The layer supplies the icon cache and owns selection.
-local apps = {}
+local apps = { largeWidth = 116, largeHeight = 104, largeGap = 12, rowGap = 4 }
 
 function apps.pinButton(v, app, size, tile, active)
     local pinned = table.find(v.profile.pins, app.id) ~= nil
@@ -21,23 +21,43 @@ function apps.pinButton(v, app, size, tile, active)
     })
 end
 
-
+-- Large tiles keep the same hover target and pin behavior as Dashboard.
 function apps.tile(v, app, key, icons, active)
-    local width, corner = icons and 64 or 94, icons and 18 or 26
+    local large = v.layout == "launchpad"
+    local width, corner = large and apps.largeWidth or (icons and 64 or 94), icons and 18 or 26
     local color = active and "on_primary" or "on_surface"
     local content = {
         ui.row({ width = width, align = "start", justify = "space_between" }, {
-            ui.spacer({ width = corner, flexGrow = 0 }), v.appIcon(app, color), apps.pinButton(v, app, corner, key, active),
+            ui.spacer({ width = corner, flexGrow = 0 }), v.appIcon(app, color, large and 60 or 28), apps.pinButton(v, app, corner, key, active),
         }),
     }
     if not icons then
-        table.insert(content, ui.label({ text = app.name, fontSize = 12, maxLines = 1, maxWidth = 90, color = color }))
+        table.insert(content, ui.label({ text = app.name, fontSize = large and 13 or 12, maxLines = 1, maxWidth = width - 4, color = color }))
     end
     return ui.column({
-        key = key, width = width, height = icons and 44 or 64, align = "center", justify = "center", gap = 4,
+        key = key, width = width, height = large and apps.largeHeight or (icons and 44 or 64),
+        align = "center", justify = "center", gap = large and 8 or 4,
         radius = v.dashboardStyle.radius or 10, fill = active and "primary" or "surface/0",
         tooltip = app.name, onHover = "onPinHover", onClick = function() v.launch(app) end,
     }, content)
+end
+
+-- Both grids use the saved sort outside search; fuzzy relevance takes precedence.
+function apps.addSortButtons(v, controls)
+    if v.query ~= "" then return end
+    local function sortButton(mode, glyph, tooltip)
+        table.insert(controls, ui.button({
+            key = "sort:" .. mode, glyph = glyph, tooltip = tooltip, controlSize = "sm",
+            variant = v.profile.appSort == mode and "primary" or "ghost",
+            onClick = function()
+                v.refocus()
+                noctalia.state.set("setAppSort", mode)
+            end,
+        }))
+    end
+    sortButton("name", "sort-ascending-letters", "Alphabetical (A–Z)")
+    sortButton("recent", "history", "Recently opened first")
+    sortButton("frequent", "chart-bar", "Most opened first")
 end
 
 -- Share empty states, selection reveal and incremental scrolling across layouts.
@@ -56,9 +76,28 @@ function apps.results(v, rows)
     end
 
     return ui.scroll({
-        key = "results", flexGrow = 1, gap = 4, onScroll = v.scrolled,
+        key = "results", flexGrow = 1, gap = apps.rowGap, onScroll = v.scrolled,
         revealKey = matches[selected] and matches[selected].key,
     }, rows)
+end
+
+-- Use the layout's measured column count for both partial rows and scroll batches.
+function apps.grid(v, columns)
+    local large = v.layout == "launchpad"
+    local icons = not large and v.profile.appIconsOnly
+    local rows, cells = {}, {}
+    local limit = math.min(v.resultLimit, #v.matches)
+    for index = 1, limit do
+        local item = v.matches[index]
+        table.insert(cells, apps.tile(v, item.app, item.key, icons, index == v.selected))
+        if #cells == columns or index == limit then
+            table.insert(rows, ui.row({
+                gap = large and apps.largeGap or 4, justify = large and "center" or nil,
+            }, cells))
+            cells = {}
+        end
+    end
+    return apps.results(v, rows)
 end
 
 return apps

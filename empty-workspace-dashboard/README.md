@@ -67,18 +67,19 @@ The plugin checks the running shell and the rule on its own mapped surface. With
 
 ### Dashboard controls
 
-Switch to an empty workspace. Use the **grid/list button** in the header to change layouts without clearing your search. The selected app stays selected when it’s available in the new list.
+Switch to an empty workspace. Click the **grid button** in the header and choose **Compact**, **Dashboard** or **Launchpad** without clearing your search. Click the highlighted layout again to dismiss the chooser. The selected app stays selected when it’s available in the new list.
 
 - **Compact** (default) shows Pinned, Recently opened, Most opened, then All applications in alphabetical order. Typing replaces these sections with one fuzzy search list.
 - **Dashboard** puts search at the top, followed by Pinned, Open windows, side-by-side Recently opened and Most opened cards, and a full-width All applications grid. If only one usage card is available, it fills the row. Click an entry or use **Tab / Shift+Tab** and **Enter** to open it.
+- **Launchpad** shows large, labeled app icons under a centered search field. Scroll the grid or type to filter it. The floating dock keeps your pins in their saved order even while searching. Click a dock icon to launch it, right-click to unpin it, or use the arrows to page through long pin lists. Hover over a grid tile to pin or unpin it. For window switching, use Dashboard.
 
-Click **ⓘ** beside Settings in the top toolbar to enter **Help mode**. The dashboard keeps its visible sections and replaces their contents with a guide to the controls, including window layouts, monitor stickers and usage rankings. Active window options are highlighted. Click **ⓘ** again or press **Esc** (with shortcut support) to return without clearing your search.
+In Dashboard, click **ⓘ** beside Settings in the top toolbar to enter **Help mode**. The dashboard keeps its visible sections and replaces their contents with a guide to the controls, including window layouts, monitor stickers and usage rankings. Active window options are highlighted. Click **ⓘ** again or press **Esc** (with shortcut support) to return without clearing your search.
 
 Typing in Dashboard filters every visible section in place. Apps match by name, and windows also match by title. Pins and usage cards keep their order; All applications ranks matches by fuzzy score. Window groups and counts reflect matching windows only. A section with no matches keeps its heading. Clear the query to restore the unfiltered view.
 
 Use the button beside **Pinned** or **All applications** to switch that grid between **Icons with names** (default) and **Icons only**. Each grid adapts to the available width and scrolls separately. Hover over a tile to see its full name and use the corner pin to pin or unpin it. The plugin remembers each grid’s choice independently of the other grid and the Open windows style.
 
-In Dashboard mode, use the sort buttons beside **All applications** to choose **Alphabetical** (A–Z, default), **Recently opened** (newest first) or **Most opened** (highest count first). The highlighted choice persists across restarts. Apps without recorded openings follow in alphabetical order. With no statistics, all three choices show A–Z. Sorting works even if the usage cards are hidden. While searching, the buttons disappear and results use fuzzy relevance. Clear the search to restore your sort order.
+Use the sort buttons beside **All applications** in Dashboard or to the left of search in Launchpad to choose **Alphabetical** (A–Z, default), **Recently opened** (newest first) or **Most opened** (highest count first). The highlighted choice persists across restarts. Apps without recorded openings follow in alphabetical order. With no statistics, all three choices show A–Z. Sorting works even if the usage cards are hidden. While searching, the buttons disappear and results use fuzzy relevance. Clear the search to restore your sort order.
 
 In Dashboard mode, hover over a pinned app and click the filled pin in the top-right corner to unpin it. In **Recently opened** and **Most opened**, click the pin at the end of a row to pin or unpin the app without launching it.
 
@@ -123,9 +124,9 @@ With multiple monitors connected, **Flat → Icons only** adds a colored output 
 
 Noctalia settings are read-only to plugins. Header buttons save overrides without changing the Settings screen. Selecting the configured default clears an override, as does changing that default in Settings. Expanding an application group is temporary.
 
-In Dashboard mode, click **Maximize** beside Settings to fill the same usable area as a maximized window, leaving reserved bars visible. Click **Restore** to return to the centered dashboard. The plugin remembers this choice across workspaces and restarts. Compact mode stays the same size.
+In Dashboard or Launchpad, click **Maximize** to fill the same usable area as a maximized window, leaving reserved bars visible. Click **Restore** to return to the centered panel. These two layouts share the same maximization preference across workspaces and restarts. Compact mode stays the same size.
 
-Both layouts omit hidden or empty sections unless you reserve rows for Open windows. Search works even if every section is hidden. The layout preference applies across monitors and restarts. If an output has less than 856 × 616 logical pixels available after scaling and reserved bars, it uses compact mode without changing your preference.
+The layouts omit hidden or empty sections unless you reserve rows for Open windows. Search works even if every section is hidden. The layout preference applies across monitors and restarts. If an output has less than 856 × 616 logical pixels available after scaling and reserved bars, it uses compact mode without changing your preference.
 
 On all builds, type to search, press **Enter** to open the selected result, or scroll and click an app to launch it. Click the pin icon to pin or unpin an app, including in search. A filled pin means the app is pinned. Pins appear in the order you added them.
 
@@ -151,7 +152,7 @@ Choose **Default dashboard style** in **Noctalia Settings → Plugins → Empty 
 - **Minimal** removes section backgrounds and borders, leaving thin separators beside each heading.
 - **Terminal** uses square accent-colored frames and bracketed uppercase headings.
 
-In Dashboard mode, click the **palette button** beside Maximize to see all four styles in the toolbar. Choose a style without clearing your search, or click the highlighted style to dismiss the chooser. The choice persists across restarts without changing Settings. Switching back to the configured default or changing the default in Settings clears the override. All styles use Noctalia's colors and leave Compact mode, window grouping and app icon preferences unchanged.
+In Dashboard mode, click the **palette button** beside Maximize to see all four styles in the toolbar. Choose a style without clearing your search, or click the highlighted style to dismiss the chooser. The choice persists across restarts without changing Settings. Switching back to the configured default or changing the default in Settings clears the override. Launchpad follows the selected style for dock borders, fills and corner shapes, but always shows names under grid icons. All styles use Noctalia's colors and leave Compact mode, window grouping and app icon preferences unchanged.
 
 In **Noctalia Settings → Plugins → Empty Workspace Dashboard**, **Follow bar opacity** is on by default. The dashboard follows the first configured top bar’s background opacity, falling back to the default or first available bar. Turn it off to set **Background opacity (%)** from 0 to 100 (default 25%). Only the background changes; text, icons and selection stay opaque. This does not enable compositor blur.
 

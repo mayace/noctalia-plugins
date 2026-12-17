@@ -21,6 +21,18 @@ function usage.validAppSort(value)
     return value == "name" or value == "recent" or value == "frequent"
 end
 
+-- The service and saved profile must accept the same launcher layouts.
+function usage.validLayout(value)
+    return value == "compact" or value == "dashboard" or value == "launchpad"
+end
+
+-- Only the effective layout falls back when usable dimensions are missing or small.
+function usage.effectiveLayout(layout, area)
+    if not area or area.width < 856 or area.height < 616 then return "compact" end
+    return layout
+end
+
+-- Restore supported preferences and discard unknown or malformed values.
 function usage.restore(saved)
     local profile = { pins = {}, stats = {}, layout = "compact", maximized = false, appSort = "name" }
     profile.outputGrouping, profile.workspaceGrouping = {}, {}
@@ -45,7 +57,7 @@ function usage.restore(saved)
     profile.appIconsOnly = saved.appIconsOnly == true
     profile.pinIconsOnly = saved.pinIconsOnly == true
     profile.maximized = saved.maximized == true
-    if saved.layout == "dashboard" then profile.layout = "dashboard" end
+    if usage.validLayout(saved.layout) then profile.layout = saved.layout end
     local seen = {}
     if type(saved.pins) == "table" then
         for _, id in ipairs(saved.pins) do

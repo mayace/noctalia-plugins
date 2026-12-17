@@ -4,7 +4,8 @@ local styles = require("./styles.luau")
 local compact = require("./compact.luau")
 local dashboardLayout = require("./dashboard_layout.luau")
 local windows = require("./windows.luau")
-local controls = { confirming = false, choosingStyle = false, showingHelp = false }
+local launchpad = require("./launchpad.luau")
+local controls = { confirming = false, choosingStyle = false, choosingLayout = false, showingHelp = false }
 local profile = noctalia.state.get("profile") or usage.restore(nil)
 local BATCH_SIZE = 8
 local resultLimit = BATCH_SIZE
@@ -17,7 +18,7 @@ local areas = noctalia.state.get("areas") or {}
 local allWindows = noctalia.state.get("openWindows") or {}
 local openWindows = allWindows
 local scores
-local dashboard = false
+local layout = "compact"
 local dashboardWidth, dashboardHeight = DASH_WIDTH, DASH_HEIGHT
 local pins, recent, frequent = {}, {}, {}
 local catalog
@@ -82,9 +83,8 @@ end
 -- Resolve the layout for this output and gather the enabled app sections.
 local function updateSections()
     local area = areas[outputName]
-    dashboard = profile.layout == "dashboard" and area ~= nil
-        and area.width >= DASH_WIDTH + 16 and area.height >= DASH_HEIGHT + 16
-    if dashboard then
+    layout = usage.effectiveLayout(profile.layout, area)
+    if layout ~= "compact" then
         dashboardWidth = profile.maximized and area.width or DASH_WIDTH
         dashboardHeight = profile.maximized and area.height or math.clamp(area.height - 32, DASH_HEIGHT, 800)
     end
@@ -106,6 +106,7 @@ local function openCount(entry) return entry.count .. "×" end
 
 -- Use the same grid density for rendering and scroll batches.
 local function gridColumns(icons)
+    if layout == "launchpad" then return launchpad.gridColumns(dashboardWidth) end
     return dashboardLayout.gridColumns(dashboardWidth, icons)
 end
 
@@ -115,9 +116,11 @@ local function filterWindows()
     end)
 end
 
+-- Build the first page and rank matches for the effective layout.
 local function filter()
     local icons = profile.appIconsOnly
-    resultLimit = dashboard and gridColumns(icons) * math.ceil(dashboardHeight / (icons and 44 or 64)) or BATCH_SIZE
+    local rowHeight = layout == "launchpad" and launchpad.rowHeight or (icons and 44 or 64)
+    resultLimit = layout == "compact" and BATCH_SIZE or gridColumns(icons) * math.ceil(dashboardHeight / rowHeight)
     scores = nil
     if query == "" then openWindows = allWindows end
     selected = 1
@@ -125,13 +128,13 @@ local function filter()
     matches = {}
     local apps = catalog and catalog.apps or {}
     if query == "" then
-        if not dashboard then
+        if layout == "compact" then
             section("Pinned", pins)
             section("Recently opened", recent, lastOpened)
             section("Most opened", frequent, openCount)
         end
         if noctalia.getConfig("show_all") then
-            if dashboard then apps = usage.sortedApps(apps, profile.stats, profile.appSort) end
+            if layout ~= "compact" then apps = usage.sortedApps(apps, profile.stats, profile.appSort) end
             section("All applications", apps)
         end
         return
@@ -151,7 +154,7 @@ local function filter()
         if left.score == right.score then return left.order < right.order end
         return left.score > right.score
     end)
-    if dashboard then filterWindows() end
+    if layout == "dashboard" then filterWindows() end
     section("", results)
 end
 
@@ -194,23 +197,27 @@ end
 local lookups, pendingIcons
 local function appIcon(app, color, size)
     size = size or 28
-    if app and app.iconPath == nil then
+    -- Avoid upscaling cached list icons in Launchpad's larger tiles.
+    local large = layout == "launchpad"
+    local cache = large and "largeIconPath" or "iconPath"
+    if app and app[cache] == nil then
         -- Leave CPU budget for catalog updates and asynchronous preview renders.
         if lookups < 4 then
             lookups += 1
-            app.iconPath = noctalia.appIconPath(app.icon, 28) or false
+            app[cache] = noctalia.appIconPath(app.icon, large and 64 or 28) or false
         else
             pendingIcons = true
         end
     end
-    return app and app.iconPath and ui.image({ path = app.iconPath, width = size, height = size, fit = "contain" })
-        or ui.glyph({ name = "apps", size = math.min(size, 24), color = color })
+    return app and app[cache] and ui.image({ path = app[cache], width = size, height = size, fit = "contain" })
+        or ui.glyph({ name = "apps", size = large and size or math.min(size, 24), color = color })
 end
 
 -- Resolve icons in small batches to stay within the Luau callback budget.
 local function scrolled(offset, maximum)
     if resultLimit < #matches and tonumber(maximum) - tonumber(offset) < 60 then
-        resultLimit += dashboard and gridColumns(profile.appIconsOnly) * 2 or BATCH_SIZE
+        local batch = layout == "compact" and BATCH_SIZE or gridColumns(profile.appIconsOnly) * 2
+        resultLimit += batch
         render()
     end
 end
@@ -218,8 +225,8 @@ end
 -- Noctalia applies focus only at creation. Keep local focus ready; the host gates real input.
 local function searchInput()
     return ui.input({
-        key = "search-" .. searchId, value = query, focus = focusSearch, flexGrow = dashboard and 1 or nil,
-        placeholder = dashboard and "Search applications and windows…" or "Search applications…",
+        key = "search-" .. searchId, value = query, focus = focusSearch, flexGrow = layout ~= "compact" and 1 or nil,
+        placeholder = layout == "dashboard" and "Search applications and windows…" or "Search applications…",
         onChange = function(text)
             query = text
             filter()
@@ -249,7 +256,7 @@ end
 local function view()
     local styleName = usage.preference(profile, "dashboard_style", noctalia.getConfig("dashboard_style"))
     return {
-        dashboard = dashboard, dashboardWidth = dashboardWidth, dashboardHeight = dashboardHeight,
+        layout = layout, dashboard = layout == "dashboard", dashboardWidth = dashboardWidth, dashboardHeight = dashboardHeight,
         cardWidth = dashboardLayout.cardWidth(dashboardWidth), background = background, footerFill = footerFill,
         styleName = styleName, dashboardStyle = styles.get(styleName), controls = controls,
         showingHelp = controls.showingHelp, profile = profile, outputName = outputName, areas = areas,
@@ -274,10 +281,17 @@ render = function()
         noctalia.state.set(searchKey, { query = query, selected = selected })
     end
     lookups, pendingIcons = 0, false
-    if not dashboard then controls.showingHelp = false end
+    if layout ~= "dashboard" then controls.showingHelp = false end
     local current = view()
     windows.begin(current)
-    local panel = dashboard and dashboardLayout.panel(current, windows) or compact(current)
+    local panel
+    if layout == "launchpad" then
+        panel = launchpad.panel(current)
+    elseif layout == "dashboard" then
+        panel = dashboardLayout.panel(current, windows)
+    else
+        panel = compact(current)
+    end
     windows.finish()
     local opacity = passive and noctalia.getConfig("visibility") == "dim"
         and noctalia.getConfig("unfocused_opacity") / 100 or 1
@@ -309,8 +323,8 @@ function onKey(chord, pressed, repeated)
         return
     elseif chord == "Escape" then
         if repeated then return end
-        if controls.choosingStyle then
-            controls.choosingStyle = false
+        if controls.choosingStyle or controls.choosingLayout then
+            controls.choosingStyle, controls.choosingLayout = false, false
             searchId += 1
             render()
             return
@@ -329,17 +343,18 @@ function onKey(chord, pressed, repeated)
     render()
 end
 
+-- Preserve the current app across layout changes unless sorting resets selection.
 local function refresh(resetSelection)
     local current = not resetSelection and matches[selected]
     local oldIndex, oldLimit = selected, resultLimit
-    local wasDashboard = dashboard
+    local previousLayout = layout
     updateSections()
     filter()
     if current then
         selected = math.max(1, math.min(oldIndex, #matches))
         for index, item in ipairs(matches) do
-            -- A compact-only section can disappear when switching to the dashboard.
-            if item.key == current.key or (not wasDashboard and dashboard and item.app == current.app) then
+            -- Compact may list the same application under a different section key.
+            if item.key == current.key or (previousLayout ~= layout and item.app == current.app) then
                 selected = index
                 break
             end
@@ -357,14 +372,15 @@ end
 
 noctalia.state.watch("openWindows", function(value)
     allWindows = value
-    if dashboard then
+    if layout == "dashboard" then
         filterWindows()
         render()
     end
 end)
 
 noctalia.state.watch("profile", function(value)
-    local sortChanged = dashboard and query == "" and profile.appSort ~= value.appSort
+    local sortChanged = layout ~= "compact" and query == "" and profile.appSort ~= value.appSort
+    if profile.layout ~= value.layout then controls.choosingLayout = false end
     profile = value
     refresh(sortChanged)
 end)
@@ -411,7 +427,7 @@ local function watchPersistentViews()
         if workspace ~= nil and workspace ~= id then
             query, savedQuery, savedSelection = "", "", 1
             searchId += 1
-            controls.showingHelp, controls.choosingStyle, controls.confirming = false, false, false
+            controls.showingHelp, controls.choosingStyle, controls.confirming, controls.choosingLayout = false, false, false, false
             filter()
         end
         if inactive or workspace ~= id then

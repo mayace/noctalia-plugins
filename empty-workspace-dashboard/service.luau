@@ -136,7 +136,7 @@ noctalia.state.watch("overviewPreference", function(request)
 end)
 
 noctalia.state.watch("setLayout", function(layout)
-    if layout ~= "compact" and layout ~= "dashboard" then return end
+    if not usage.validLayout(layout) then return end
     profile.layout = layout
     publishWindows()
     save()

@@ -6,7 +6,7 @@ A **layout** determines what occupies the workspace and how users navigate it. A
 | --- | --- | --- |
 | Compact | Find an app by typing | Available, default |
 | Dashboard | Browse apps and windows together | Available |
-| Launchpad | Browse a spacious application grid | Planned |
+| Launchpad | Browse a spacious application grid | Available |
 | Overview | Switch between open windows | Planned |
 
 ## Compact — search first
@@ -21,7 +21,7 @@ Recently opened / Most opened / All apps
 [ Keyboard hints                         ]
 ```
 
-One scrolling list. Typing replaces the sections with fuzzy matches. Compact also serves as the fallback when Dashboard has less than 856 × 616 usable logical pixels. This does not change the saved preference.
+One scrolling list. Typing replaces the sections with fuzzy matches. Compact also serves as the fallback when Dashboard or Launchpad has less than 856 × 616 usable logical pixels. This does not change the saved preference.
 
 ## Dashboard — everything in view
 
@@ -36,7 +36,7 @@ One scrolling list. Typing replaces the sections with fuzzy matches. Compact als
 
 The Windows 11-inspired layout filters sections in place. Hidden or unavailable sections generally collapse; window rows can be reserved. The panel can be centered or maximized. Help keeps section headings and replaces their contents with guidance.
 
-## Launchpad — apps first (planned)
+## Launchpad — apps first
 
 ```text
                [ Search apps… ]
@@ -48,7 +48,7 @@ The Windows 11-inspired layout filters sections in place. Hidden or unavailable 
              [ Pinned app dock ]
 ```
 
-Start with a macOS-inspired, scrollable grid of large labeled icons, centered search and a pinned dock. Keep usage rankings as sort choices rather than separate cards. Running indicators and switching between an app's windows are a later increment. The dock belongs to the launcher, not a separate desktop layer.
+The macOS-inspired grid uses large labeled icons, centered search and a pinned dock. Usage rankings are sort choices rather than separate cards. Search filters only the grid. The dock pages long lists and disappears with the launcher. It shows pins, not running windows; use Dashboard for window actions. Launchpad shares Dashboard’s sort order, maximize setting and style, but not its icon-only option.
 
 ## Overview — windows first (planned)
 
