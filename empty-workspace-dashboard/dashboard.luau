@@ -11,6 +11,7 @@ local DASH_WIDTH, DASH_HEIGHT = 840, 600
 -- The patched host only exposes the connector during layer initialization.
 local outputName = layer.outputName()
 local passive, visible = false, true
+local focusSearch = false
 local areas = noctalia.state.get("areas") or {}
 local allWindows = noctalia.state.get("openWindows") or {}
 local openWindows = allWindows
@@ -391,9 +392,10 @@ local function sectionCard(key, title, body, width, grow)
     return styles.card(dashboardStyle, key, title, body, CARD_PAD, width, grow)
 end
 
+-- Noctalia applies focus only at creation. Keep local focus ready; the host gates real input.
 local function searchInput()
     return ui.input({
-        key = "search-" .. searchId, value = query, focus = not passive, flexGrow = dashboard and 1 or nil,
+        key = "search-" .. searchId, value = query, focus = focusSearch, flexGrow = dashboard and 1 or nil,
         placeholder = dashboard and "Search applications and windows…" or "Search applications…",
         onChange = function(text)
             query = text
@@ -1160,7 +1162,7 @@ render = function()
     local signature = table.concat(previewIds, "\n")
     if not passive and requested ~= signature then
         requested = signature
-        noctalia.state.set("previewRequest", { ids = previewIds })
+        noctalia.state.set("previewRequest", { output = outputName, ids = previewIds })
     end
     if dashboard and (#recent > 0 or #frequent > 0) then
         local cards = {}
@@ -1210,7 +1212,7 @@ end
 
 -- Dismiss transient controls before clearing the search.
 function onKey(chord, pressed, repeated)
-    if not pressed then return end
+    if not pressed or passive or not visible then return end
     if movingId and chord == "Escape" then
         movingId = nil
         render()
@@ -1315,8 +1317,37 @@ local function loadCatalog(value)
     render()
 end
 
+-- Only leaving an empty workspace resets its input; focus transfers retain the keyed UI tree.
+local function watchPersistentViews()
+    local views = noctalia.state.get("persistentViews") or {}
+    local workspace = views.workspaces and views.workspaces[outputName]
+    if views.workspaces then
+        visible, passive = workspace ~= nil, views.active ~= outputName
+    end
+    noctalia.state.watch("persistentViews", function(nextViews)
+        if not nextViews.workspaces then return end -- The service is retiring this layer.
+        local id = nextViews.workspaces[outputName]
+        local inactive = nextViews.active ~= outputName
+        if workspace == id and passive == inactive and visible == (id ~= nil) then return end
+        if workspace ~= nil and workspace ~= id then
+            query, savedQuery, savedSelection = "", "", 1
+            searchId += 1
+            showingHelp, choosingStyle, confirming, expanded = false, false, false, {}
+            filter()
+        end
+        if inactive or workspace ~= id then
+            movingId, draggingId, hoveredPin = nil, nil, nil
+            hoverId, hoverDeadline, previewPaths, requested = nil, nil, {}, ""
+        end
+        workspace, passive, visible = id, inactive, id ~= nil
+        render()
+    end)
+end
+
+-- Legacy passive instances stay click-through; the main layer can also switch roles in place.
 local function start(isPassive)
     passive = isPassive
+    focusSearch = not isPassive
     if passive then
         local workspace = (noctalia.state.get("passiveOutputs") or {})[outputName]
         visible = workspace ~= nil
@@ -1328,7 +1359,11 @@ local function start(isPassive)
             render()
         end)
     else
+        if noctalia.layer.supportsInteractiveOutput and compositor.canKeepAlive and searchKey then
+            watchPersistentViews()
+        end
         noctalia.state.watch("previewPaths", function(value)
+            if passive or not visible then return end
             previewPaths = value or {}
             if requested ~= "" then render() end
         end)

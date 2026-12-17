@@ -48,6 +48,23 @@ Both always-visible modes work on Umbriel and Niri with stock Noctalia. Only the
 
 Opening Noctalia’s desktop widget editor hides all dashboards so the editor toolbar can receive clicks. Closing it restores eligible dashboards. On Niri, allow about one second for either change.
 
+### Optional: reduce focus flicker on Umbriel
+
+With a Noctalia build that supports `interactiveOutput` and an Umbriel build that supports `focus_on_enable`, both always-visible modes can keep one dashboard mounted per monitor. Switching focus moves input instead of rebuilding the dashboard. **Focused only** is unchanged. The keyboard shortcut patch alone is not enough.
+
+On a compatible Umbriel build, add this rule to your Umbriel configuration and reload it with `umbriel msg config-reload`:
+
+```toml
+[[layer_rule]]
+match.namespace = "^noctalia-plugin:cesar/empty-workspace-dashboard:dashboard$"
+match.layer = "bottom"
+focus_on_enable = true
+```
+
+The plugin checks the running shell and the rule on its own mapped surface. With two empty monitors, `umbriel layers --json` should show two `:dashboard` surfaces with `focus_on_enable: true`, only one of which has `keyboard_interactivity: "on_demand"`. Remove the rule and reload to revert. Without either feature, or on Niri, the plugin automatically uses the original interactive and passive layers.
+
+### Dashboard controls
+
 Switch to an empty workspace. Use the **grid/list button** in the header to change layouts without clearing your search. The selected app stays selected when it’s available in the new list.
 
 - **Compact** (default) shows Pinned, Recently opened, Most opened, then All applications in alphabetical order. Typing replaces these sections with one fuzzy search list.

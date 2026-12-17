@@ -24,6 +24,18 @@ function adapter.moveCommand(id, target)
         "--output", target.output, "--window", id }
 end
 
+-- Check the resolved rule on our actual surfaces, not the installed CLI version.
+function adapter.canKeepAlive(layers)
+    local found = false
+    for _, surface in ipairs(layers or {}) do
+        if surface.mapped and surface.namespace == "noctalia-plugin:cesar/empty-workspace-dashboard:dashboard" then
+            if surface.focus_on_enable ~= true then return false end
+            found = true
+        end
+    end
+    return found
+end
+
 function adapter.subscribe(update)
     local state = {}
     local events = { "workspaces", "windows", "layers", "outputs" }

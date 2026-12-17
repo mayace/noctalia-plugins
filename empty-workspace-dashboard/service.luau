@@ -8,7 +8,7 @@ local identities = {}
 local live
 local tracking = noctalia.getConfig("track_usage")
 
--- Only the service owns the file. Disposable layers send requests via plugin state.
+-- Only the service owns the file. Layers send requests via plugin state.
 local dir = noctalia.pluginDataDir()
 local path = dir and dir .. "/profile.json"
 local raw = path and noctalia.readFile(path)
@@ -142,7 +142,7 @@ noctalia.state.watch("setLayout", function(layout)
     save()
 end)
 
--- The layer is recreated on each workspace change; keep one catalog per service run.
+-- Report discovery failure to every dashboard sharing the service catalog.
 local function catalogError(reason)
     noctalia.log("Application catalog failed: " .. reason)
     noctalia.state.set("catalog", { failed = true })
@@ -167,16 +167,22 @@ if not started then catalogError("could not start apps.py") end
 
 local targets = require("./visibility.luau")
 local passiveOutputs = {}
+local persistentViews
 
-local function updatePassive(outputs)
-    local changed = false
+-- Ignore snapshots that leave the same empty workspaces on screen.
+local function sameOutputs(previous, outputs)
     for name, id in pairs(outputs) do
-        if passiveOutputs[name] ~= id then changed = true end
+        if previous[name] ~= id then return false end
     end
-    for name in pairs(passiveOutputs) do
-        if not outputs[name] then changed = true end
+    for name in pairs(previous) do
+        if not outputs[name] then return false end
     end
-    if not changed then return end
+    return true
+end
+
+-- The fallback uses a separate click-through layer on unfocused monitors.
+local function updatePassive(outputs)
+    if sameOutputs(passiveOutputs, outputs) then return end
     noctalia.state.set("passiveOutputs", outputs)
     if not next(outputs) then
         noctalia.layer.hide("passive")
@@ -214,7 +220,9 @@ local function captureWanted()
     if not started then capturing = false end
 end
 
+-- Reject requests queued by an instance that has just lost focus.
 local function setPreviews(request)
+    if request and (not shown or request.output ~= shown.output) then return end
     wanted = nil
     if currentBatch then
         noctalia.state.set("previewPaths", {})
@@ -229,6 +237,37 @@ local function setPreviews(request)
 end
 noctalia.state.watch("previewRequest", setPreviews)
 
+-- Promote the already mapped dashboard only after Umbriel confirms its focus rule.
+local function keepAlive(active, outputs)
+    local connector = active and active.output or ""
+    if active then outputs[connector] = active.id end
+    local previous = persistentViews
+    if previous and previous.active == connector and sameOutputs(previous.workspaces, outputs) then return end
+    if shown and (not active or shown.output ~= connector or shown.id ~= active.id) then
+        setPreviews(nil)
+    end
+    shown = active
+    persistentViews = { active = connector, workspaces = outputs }
+    noctalia.state.set("persistentViews", persistentViews)
+    if not previous then
+        updatePassive({})
+        noctalia.layer.configure("dashboard", { output = "all", interactiveOutput = connector })
+    elseif previous.active ~= connector then
+        noctalia.layer.configure("dashboard", { interactiveOutput = connector })
+    end
+end
+
+-- Fall back to the single interactive instance when the rule or eligible views disappear.
+local function stopPersistent()
+    if not persistentViews then return end
+    setPreviews(nil)
+    noctalia.layer.hide("dashboard")
+    noctalia.layer.configure("dashboard", { output = "focused", interactiveOutput = "all" })
+    persistentViews, shown = nil, nil
+    noctalia.state.set("persistentViews", {})
+end
+
+-- Reconcile workspace eligibility independently from the layer's input owner.
 local function reconcile()
     local mode = noctalia.getConfig("visibility")
     local nextWorkspace, outputs = targets(workspaces, windows, layers, mode)
@@ -238,8 +277,14 @@ local function reconcile()
         if nextWorkspace and nextWorkspace.output == output and nextWorkspace.id == id then return end
         noctalia.state.set("search:" .. output, {})
     end
-    for output, id in pairs(passiveOutputs) do clearIfLeaving(output, id) end
-    if shown and mode ~= "focused" then clearIfLeaving(shown.output, shown.id) end
+    local previous = persistentViews and persistentViews.workspaces or passiveOutputs
+    for output, id in pairs(previous) do clearIfLeaving(output, id) end
+    if not persistentViews and shown and mode ~= "focused" then clearIfLeaving(shown.output, shown.id) end
+    if mode ~= "focused" and (persistentViews or shown) and (nextWorkspace or next(outputs))
+        and noctalia.layer.supportsInteractiveOutput and compositor.canKeepAlive and compositor.canKeepAlive(layers) then
+        return keepAlive(nextWorkspace, outputs)
+    end
+    stopPersistent()
     updatePassive(outputs)
     if shown and nextWorkspace and shown.id == nextWorkspace.id
         and shown.output == nextWorkspace.output then return end
@@ -257,6 +302,7 @@ local function reconcile()
 end
 
 local refreshVisibility
+-- Reset visibility state when Noctalia replaces the layer definitions.
 function onConfigChanged()
     syncDefaults()
     local enabled = noctalia.getConfig("track_usage")
@@ -267,7 +313,9 @@ function onConfigChanged()
     publishWindows()
     -- Noctalia replaces the layer definition on settings changes, but keeps this service.
     setPreviews(nil)
-    for output in pairs(passiveOutputs) do noctalia.state.set("search:" .. output, {}) end
+    local previous = persistentViews and persistentViews.workspaces or passiveOutputs
+    for output in pairs(previous) do noctalia.state.set("search:" .. output, {}) end
+    stopPersistent()
     if shown then noctalia.state.set("search:" .. shown.output, {}) end
     shown, passiveOutputs = nil, {}
     if refreshVisibility then refreshVisibility() end

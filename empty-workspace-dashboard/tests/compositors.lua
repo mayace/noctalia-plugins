@@ -10,6 +10,14 @@ noctalia.commandExists = function(path) return path == deck end
 local custom = dofile(root .. "umbriel.luau")
 assert(custom.focusCommand("abc")[1] == deck)
 assert(custom.moveCommand("abc", { index = 1, output = "DP-1" })[1] == deck)
+-- Neither a custom CLI nor a different layer's rule proves the dashboard can regain focus.
+local layer = { namespace = "noctalia-plugin:cesar/empty-workspace-dashboard:dashboard", mapped = true }
+assert(not niri.canKeepAlive and not custom.canKeepAlive(nil) and not custom.canKeepAlive({ layer }))
+layer.focus_on_enable = true
+assert(umbriel.canKeepAlive({ layer }))
+assert(not umbriel.canKeepAlive({ layer, { namespace = layer.namespace, mapped = true, focus_on_enable = false } }))
+layer.mapped = false
+assert(not umbriel.canKeepAlive({ layer, { namespace = "other", mapped = true, focus_on_enable = true } }))
 local send, state, areas, delayed
 local mode = "focused"
 local outputs = { { name = "winit", width = 1260, height = 700 } }
