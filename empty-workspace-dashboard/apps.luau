@@ -31,7 +31,8 @@ function apps.tile(v, app, key, icons, active)
             ui.spacer({ width = corner, flexGrow = 0 }), v.appIcon(app, color, large and 60 or 28), apps.pinButton(v, app, corner, key, active),
         }),
     }
-    if not icons then
+    -- Keep the large tile and pin targets unchanged when Overview hides names.
+    if not icons and not (v.layout == "overview" and v.profile.overviewIconsOnly) then
         table.insert(content, ui.label({ text = app.name, fontSize = large and 13 or 12, maxLines = 1, maxWidth = width - 4, color = color }))
     end
     return ui.column({

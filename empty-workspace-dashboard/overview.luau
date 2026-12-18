@@ -42,6 +42,16 @@ local function switcher(v)
             end,
         }))
     end
+    local icons = v.profile.overviewIconsOnly
+    table.insert(tabs, ui.button({
+        key = "overview:icons-only", text = "Icons only", controlSize = "sm",
+        variant = icons and "primary" or "outline",
+        tooltip = icons and "Show window titles and app names" or "Hide window titles and app names",
+        onClick = function()
+            v.refocus()
+            noctalia.state.set("setOverviewIconsOnly", not icons)
+        end,
+    }))
     return ui.row({ height = launchpad.tabHeight, gap = 6, justify = "center", align = "center" }, tabs)
 end
 
@@ -218,12 +228,13 @@ end
 
 -- Use the same monitor colors and abbreviations as Dashboard's window stickers.
 local function badges(v, card, app, sticker, width)
+    local identity = { v.appIcon(app, "on_surface", 16) }
+    if not v.profile.overviewIconsOnly then
+        table.insert(identity, ui.label({ text = app and app.name or card.fallback, maxWidth = math.floor(width * 0.4),
+            maxLines = 1, fontSize = 12, color = "on_surface" }))
+    end
     local children = {
-        ui.row({ height = 22, paddingH = 6, gap = 5, radius = 8, align = "center", fill = "surface/0.75" }, {
-            v.appIcon(app, "on_surface", 16),
-            ui.label({ text = app and app.name or card.fallback, maxWidth = math.floor(width * 0.4),
-                maxLines = 1, fontSize = 12, color = "on_surface" }),
-        }),
+        ui.row({ height = 22, paddingH = 6, gap = 5, radius = 8, align = "center", fill = "surface/0.75" }, identity),
         ui.spacer({ flexGrow = 1 }),
     }
     if sticker then
@@ -245,19 +256,24 @@ local function tile(v, windows, card, width, imageHeight, active, sticker)
     local path = windows.snapshot(card.id)
     width -= windows.overviewGrip(card)
     local imageWidth, height = width - 16, imageHeight + CAPTION
-    local visual = ui.column({
-        width = width, height = height, padding = 8, gap = 4,
-        radius = v.dashboardStyle.radius or 14, fill = active and "primary/0.18" or "surface/0.60",
-        border = active and "primary" or "on_surface/0.15", borderWidth = 1,
-    }, {
+    -- Reuse the 20 px title and 4 px gap without changing the row or hit target.
+    if v.profile.overviewIconsOnly then imageHeight += 24 end
+    local content = {
         ui.row({ width = imageWidth, height = imageHeight, align = "center", justify = "center",
             radius = v.dashboardStyle.radius or 9, fill = v.dashboardStyle.segment }, {
             path and ui.image({ path = path, width = imageWidth, height = imageHeight, fit = "contain" })
                 or v.appIcon(app, "on_surface", 64),
         }),
-        ui.label({ text = title, maxLines = 1, maxWidth = imageWidth, fontSize = 14, color = "on_surface" }),
-        badges(v, card, app, sticker, imageWidth),
-    })
+    }
+    if not v.profile.overviewIconsOnly then
+        table.insert(content, ui.label({ text = title, maxLines = 1, maxWidth = imageWidth, fontSize = 14, color = "on_surface" }))
+    end
+    table.insert(content, badges(v, card, app, sticker, imageWidth))
+    local visual = ui.column({
+        width = width, height = height, padding = 8, gap = 4,
+        radius = v.dashboardStyle.radius or 14, fill = active and "primary/0.18" or "surface/0.60",
+        border = active and "primary" or "on_surface/0.15", borderWidth = 1,
+    }, content)
     return windows.overviewCard(card, visual, width, height, title .. " · " .. card.location)
 end
 

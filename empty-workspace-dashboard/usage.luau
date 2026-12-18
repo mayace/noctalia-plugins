@@ -84,6 +84,7 @@ function usage.restore(saved)
     end
     if usage.validAppSort(saved.appSort) then profile.appSort = saved.appSort end
     if usage.windowSortLevels(saved.windowSort) then profile.windowSort = saved.windowSort end
+    profile.overviewIconsOnly = saved.overviewIconsOnly == true
     profile.appIconsOnly = saved.appIconsOnly == true
     profile.pinIconsOnly = saved.pinIconsOnly == true
     profile.maximized = saved.maximized == true

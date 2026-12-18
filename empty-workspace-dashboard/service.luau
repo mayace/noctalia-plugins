@@ -42,6 +42,12 @@ noctalia.state.watch("setWindowSort", function(chain)
     save()
 end)
 
+noctalia.state.watch("setOverviewIconsOnly", function(enabled)
+    if type(enabled) ~= "boolean" then return end
+    profile.overviewIconsOnly = enabled
+    save()
+end)
+
 noctalia.state.watch("setAppIconsOnly", function(enabled)
     if type(enabled) ~= "boolean" then return end
     profile.appIconsOnly = enabled
