@@ -241,7 +241,8 @@ layer = "bottom"
 anchors = ["top", "bottom", "left", "right"]
 exclusive_zone = 0
 keyboard = "on_demand"
-capture_keys = ["Up", "Down", "Escape", "ctrl+p", "ctrl+n", "ctrl+shift+p"]
+# install.sh enables this only on builds supporting layer shortcuts.
+# capture_keys = ["Up", "Down", "Escape", "ctrl+p", "ctrl+n", "ctrl+shift+p"]
 output = "focused"
 
 [[layer]]

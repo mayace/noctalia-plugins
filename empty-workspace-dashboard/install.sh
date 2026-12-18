@@ -31,16 +31,16 @@ for file in plugin.toml previews.py active.luau passive.luau dashboard.luau \
     [[ -r $file ]] || fail "Missing $file"
 done
 printf 'Checking plugin with %s\n' "$bin"
-manifest=plugin.toml
-if lint=$("$bin" plugins lint . 2>&1); then
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+manifest="$stage/plugin.toml"
+sed 's/^# capture_keys =/capture_keys =/' plugin.toml > "$manifest"
+cp -r ./*.luau apps.py previews.py translations "$stage/"
+if lint=$("$bin" plugins lint "$stage" 2>&1); then
     printf '%s\n' "$lint"
 elif [[ $lint == *"layer entry 'dashboard': unknown key 'capture_keys'"* ]]; then
-    stage=$(mktemp -d)
-    trap 'rm -rf -- "$stage"' EXIT
-    manifest="$stage/plugin.toml"
-    grep -v '^capture_keys =' plugin.toml > "$manifest"
-    cp -r ./*.luau apps.py previews.py translations "$stage/"
-    "$bin" plugins lint "$stage" || fail 'Lint failed without capture_keys.'
+    manifest=plugin.toml
+    "$bin" plugins lint . || fail 'Lint failed without capture_keys.'
     printf 'Warning: Noctalia lacks capture_keys. Installing without dashboard shortcuts.\n' >&2
 else
     printf '%s\n' "$lint" >&2

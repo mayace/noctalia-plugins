@@ -39,4 +39,4 @@ See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md
 - Update `usage.validLayout` (shared by profile restoration and the service), the chooser in `toolbar.luau` and rendering in `dashboard.luau`. Extend `service.luau` window publishing only for layouts that need windows. A small output must not overwrite the saved layout.
 - Document the layout in [LAYOUTS.md](LAYOUTS.md) and user-facing controls in the README. Check search, focus transfers, passive views, shortcuts and preview cleanup.
 
-From the repository root, run `for t in empty-workspace-dashboard/tests/*.lua; do lua "$t" || break; done`. Run `noctalia plugins lint empty-workspace-dashboard` with a build supporting `capture_keys`; see the README for the stock manifest fallback. Manifest lint alone does not exercise the rendered modules.
+From the repository root, run `for t in empty-workspace-dashboard/tests/*.lua; do lua "$t" || break; done`. Run `noctalia plugins lint empty-workspace-dashboard` on stock Noctalia; see the README for optional `capture_keys` support. Manifest lint alone does not exercise the rendered modules.

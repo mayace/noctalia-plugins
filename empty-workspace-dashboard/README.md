@@ -30,7 +30,7 @@ From the repository root, run this as your desktop user while Noctalia is runnin
 
 The installer checks application discovery and lint before changing the installation. It backs up existing plugin files under `${XDG_STATE_HOME:-$HOME/.local/state}/empty-workspace-dashboard/backups/`, updates the plugin, reloads Noctalia and verifies that the plugin is enabled. Settings, pins and usage statistics are stored separately and are not overwritten.
 
-If Noctalia rejects `capture_keys`, the installer warns you and installs a validated copy of `plugin.toml` without that key. The source manifest stays unchanged. **Rerun the installer after switching Noctalia builds** to match shortcut support.
+Catalog installs use the stock manifest without `capture_keys`. The manual installer tests a copy with `capture_keys` enabled and uses it only if Noctalia accepts it. Otherwise it warns you and validates the stock manifest. **Rerun the installer after switching Noctalia builds** to match shortcut support.
 
 The script uses `fuser` when available to find the Noctalia binary serving the current display. Otherwise it falls back to `noctalia` on `PATH`. To specify a patched build explicitly:
 
