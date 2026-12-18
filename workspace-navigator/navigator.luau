@@ -10,23 +10,25 @@ local function render()
         return
     end
     local items = {}
-    if model.count <= 10 then
+    local dots = model.count <= 10 and noctalia.getConfig("marker_style") ~= "track"
+    local accent = noctalia.getConfig("accent")
+    if dots then
         for i = 1, model.count do
             local selected = i == model.current
             table.insert(items, ui.box({
                 width = selected and 16 or 5, height = hovered and 6 or 4, radius = 3,
-                fill = selected and "primary" or "on_surface/0.45",
+                fill = selected and accent or "on_surface/0.45",
             }))
         end
     else
         local offset = math.floor(88 * (model.current - 1) / (model.count - 1))
         if offset > 0 then table.insert(items, ui.spacer({ width = offset })) end
-        table.insert(items, ui.box({ width = 16, height = 4, radius = 2, fill = "primary" }))
+        table.insert(items, ui.box({ width = 16, height = 4, radius = 2, fill = accent }))
         if offset < 88 then table.insert(items, ui.spacer({ width = 88 - offset })) end
     end
     layer.render(ui.row({
         key = "handle", width = 112, height = 8, align = "center", justify = "center",
-        gap = model.count <= 10 and 4 or 0, radius = 4, fill = hovered and "surface" or "surface/0.88",
+        gap = dots and 4 or 0, radius = 4, fill = hovered and "surface" or "surface/0.88",
         onClick = "openSelector", onHover = "onHandleHover",
     }, items))
 end
@@ -76,9 +78,13 @@ local function show(value)
     local request = pending
     pending = nil
     if request and model and previous.workspace == model.workspace and previous.mode == model.mode
-        and previous.count == model.count and model.current == request.expected
-        and noctalia.nowMs() <= request.expires then
-        advance(request.goal)
+        and previous.count == model.count and noctalia.nowMs() <= request.expires then
+        if model.current == request.expected then
+            advance(request.goal)
+        elseif model.current == previous.current and previous.next == model.next and previous.previous == model.previous then
+            -- An icon-only refresh does not acknowledge or cancel a wheel step.
+            pending = request
+        end
     end
     render()
 end

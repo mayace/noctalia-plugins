@@ -25,8 +25,17 @@ local function position(state)
     local index, count = focused.column, focused.column_count
     -- Older Umbriel builds have no column_count. Do not substitute the workspace's total window count.
     if not index or not count or count < 2 or index < 0 or index >= count then return nil end
+    -- Keep the focused column near the center, sliding the seven-icon range at either end.
+    -- Scrolling's active row can differ from the row we would enter from another column.
+    local first = math.max(0, math.min(index - 3, count - 7))
+    local apps = {}
+    for column = first, math.min(first + 6, count - 1) do
+        local window = column == index and focused or columns[column]
+        apps[#apps + 1] = window and window.app_id or ""
+    end
     return {
         output = workspace.output, workspace = workspace.id,
+        apps = apps, selected = index - first + 1,
         mode = workspace.layout == "deck" and "deck" or "spread",
         current = index + 1, count = count,
         previous = columns[index - 1] and columns[index - 1].id,

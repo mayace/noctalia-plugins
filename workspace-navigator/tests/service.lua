@@ -30,6 +30,17 @@ update("overview", { open = false })
 assert(visible and model.current == 2 and output == "DP-1")
 snapshots("DP-1")
 assert(publications == 1)
+-- Late app identity changes must reach the hover layer without a focus or geometry change.
+local window = { id = "2", workspace = "w", output = "DP-1", focused = true, column = 1, column_count = 2 }
+window.app_id = "foot"
+update("windows", { window })
+assert(publications == 2 and model.apps[2] == "foot")
+window.x = 100
+update("windows", { window })
+assert(publications == 2)
+visible = false
+env.onConfigChanged()
+assert(visible and output == "DP-1" and model.apps[2] == "foot")
 update("overview", { open = true })
 assert(visible and passive and not model.current)
 update("overview", { open = false })

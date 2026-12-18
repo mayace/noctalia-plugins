@@ -1,9 +1,36 @@
 id = "cesar/workspace-navigator"
 name = "Workspace Navigator"
 author = "cesar"
-version = "0.1.0"
+version = "0.2.0"
 plugin_api = 54
 description = "Follow and navigate Umbriel Deck tiles and Scrolling columns in the bottom workspace gap."
+
+[[setting]]
+key = "show_icons"
+type = "bool"
+label_key = "settings.show_icons"
+default = true
+
+[[setting]]
+key = "marker_style"
+type = "select"
+label_key = "settings.marker_style"
+default = "auto"
+options = [
+    { value = "auto", label_key = "settings.auto" },
+    { value = "track", label_key = "settings.track" },
+]
+
+[[setting]]
+key = "accent"
+type = "select"
+label_key = "settings.accent"
+default = "primary"
+options = [
+    { value = "primary", label_key = "settings.primary" },
+    { value = "secondary", label_key = "settings.secondary" },
+    { value = "tertiary", label_key = "settings.tertiary" },
+]
 
 [[service]]
 id = "watcher"
@@ -27,8 +54,9 @@ entry = "count.luau"
 layer = "top"
 anchors = ["bottom"]
 margins = { bottom = 12 }
-width = 80
-height = 24
+# Size to the visible icons, or just the counter.
+width = 0
+height = 0
 exclusive_zone = 0
 keyboard = "none"
 click_through = true

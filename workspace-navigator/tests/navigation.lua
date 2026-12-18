@@ -7,6 +7,7 @@ local env = setmetatable({
     layer = { outputName = function() return "DP-1" end, render = noop },
     noctalia = {
         commandExists = function() return false end,
+        getConfig = function(key) return key == "accent" and "primary" or "auto" end,
         nowMs = function() return now end,
         layer = { hide = noop },
         state = { get = noop, watch = function(_, callback) publish = callback end },
@@ -23,6 +24,7 @@ env.onScroll("horizontal", -1)
 env.onScroll("vertical", 1)
 assert(#commands == 0)
 env.onScroll("vertical", -1)
+focus(3) -- App metadata can refresh while the first step is pending.
 env.onScroll("vertical", -1)
 assert(#commands == 1 and commands[1][4] == "2")
 focus(2)

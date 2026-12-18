@@ -1,0 +1,10 @@
+{
+  "settings.show_icons": "Show application icons on hover",
+  "settings.marker_style": "Position marker",
+  "settings.auto": "Dots, then track above 10 columns",
+  "settings.track": "Always show a track",
+  "settings.accent": "Highlight color",
+  "settings.primary": "Primary",
+  "settings.secondary": "Secondary",
+  "settings.tertiary": "Tertiary"
+}
