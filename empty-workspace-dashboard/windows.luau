@@ -333,28 +333,90 @@ local function withCloseButton(body, id, width, height, request)
     return ui.column({ key = "card:" .. id, width = width, height = height, gap = -height, align = "end" }, children)
 end
 
+-- Use the same payload and lifecycle for whole cards and separate handles.
+local function windowDragSource(input, children)
+    input.dragType = dragType
+    input.payload = input.key
+    if not noctalia.getConfig("always_show_drop_targets") then
+        input.onDragStart = "onWindowDragStart"
+        input.onDragEnd = "onWindowDragEnd"
+    end
+    return ui.dragSource(input, children)
+end
+
+-- Keep older drag handles separate from the card's click and hover targets.
+local function withGrip(body, input, tooltip)
+    return ui.row({ key = input.key, width = input.width + GRIP, height = input.height }, {
+        body, windowDragSource({
+            key = input.key, previewAncestor = 1, width = GRIP, height = input.height,
+            align = "center", justify = "center", onClick = input.onClick, tooltip = tooltip,
+        }, { ui.glyph({ name = "menu-2", size = 16, color = "on_surface_variant" }) }),
+    })
+end
+
+-- Overview exposes inactive workspace destinations only to opted-in Umbriel drags.
+local function overviewDrag()
+    local group = v.openWindows[1]
+    return v.windowMatches and not v.controls.windowMenu and group and group.spaces and canDrag(group)
+end
+
+function windows.overviewGrip(card)
+    return card.movable and overviewDrag() and noctalia.getConfig("use_drag_handles") and GRIP or 0
+end
+
+-- A drop may arrive after search, monitor or workspace changes. Reject hidden
+-- sources and resolve the destination's current output and index from its ID.
+local function workspaceDrop(id, workspace)
+    if not overviewDrag() then return end
+    for _, card in ipairs(v.windowMatches) do
+        if card.id == id then
+            local target = usage.moveDestination(v.openWindows[1], id, workspace, true)
+            if target then windowAction(compositor.moveCommand(id, target), "move") end
+            return
+        end
+    end
+end
+
+-- Keep the filter button clickable; only drag hit-testing uses its wrapper.
+function windows.workspaceTarget(space, button, width)
+    if not overviewDrag() then return button end
+    return ui.dropZone({
+        key = "drop:" .. space.workspace, accepts = { dragType }, value = space.workspace,
+        width = width, height = 32, radius = 8, onDrop = workspaceDrop,
+    }, { button })
+end
+
 -- Overlay one focusable button because layout containers don't receive right-clicks.
 -- Keep the close corner outside that button, as in Dashboard's non-drag cards.
 function windows.overviewCard(card, visual, width, height, tooltip)
     local id = card.id
     if not v.interactive() then return visual end
     if hoverId == id then hoverCard = card end
-    local body = ui.column({ width = width, height = height, gap = -height }, {
-        visual,
-        ui.button({
-            key = id, width = width, height = height, variant = "ghost", onHover = "onWindowHover",
-            tooltip = tooltip .. " · Right-click for actions",
-            onClick = function() windows.focus(id) end,
-            onRightClick = function()
-                if not v.interactive() or not v.windowMatches then return end
-                v.controls.dockGroup = nil
-                v.controls.windowId = id
-                if v.controls.windowMenu == id then v.controls.windowMenu = nil else v.controls.windowMenu = id end
-                v.render()
-            end,
-        }),
-    })
-    return withCloseButton(body, id, width, height)
+    local input = {
+        key = id, width = width, height = height, onHover = "onWindowHover",
+        tooltip = tooltip .. " · Right-click for actions",
+        onClick = function() windows.focus(id) end,
+        onRightClick = function()
+            if not v.interactive() or not v.windowMatches then return end
+            v.controls.dockGroup = nil
+            v.controls.windowId = id
+            if v.controls.windowMenu == id then v.controls.windowMenu = nil else v.controls.windowMenu = id end
+            v.render()
+        end,
+    }
+    local grip = windows.overviewGrip(card) > 0
+    local body
+    if card.movable and overviewDrag() and not grip then
+        input.focusable = true
+        input.tooltip ..= " · Drag to a workspace"
+        body = windowDragSource(input, { visual })
+    else
+        input.variant = "ghost"
+        body = ui.column({ width = width, height = height, gap = -height }, { visual, ui.button(input) })
+    end
+    body = withCloseButton(body, id, width, height)
+    if grip then return withGrip(body, input, "Drag to a workspace") end
+    return body
 end
 
 -- Recheck the current selection before accepting callbacks from a previous render.
@@ -419,17 +481,6 @@ local function previewCard(window, title, icon, width)
             ui.label({ text = window.location, fontSize = 12, maxLines = 1, maxWidth = width - 136, color = "on_surface_variant" }),
         }),
     }
-end
-
--- Use the same payload and lifecycle for whole cards and separate handles.
-local function windowDragSource(input, children)
-    input.dragType = dragType
-    input.payload = input.key
-    if not noctalia.getConfig("always_show_drop_targets") then
-        input.onDragStart = "onWindowDragStart"
-        input.onDragEnd = "onWindowDragEnd"
-    end
-    return ui.dragSource(input, children)
 end
 
 -- Use the row's 4 px gutter for the rear outline without shifting the icon or hit target.
@@ -581,15 +632,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
             body = window.members and not open and stackedGroup(card, content) or ui.row(card, content)
         end
         if canHover then body = withCloseButton(body, cardId, bodyWidth, input.height, request) end
-        if grip then
-            body = ui.row({ key = window.id, width = width, height = input.height }, {
-                body, windowDragSource({
-                    key = window.id, previewAncestor = 1, width = GRIP, height = input.height,
-                    align = "center", justify = "center", onClick = input.onClick,
-                    tooltip = "Drag to a destination in Open windows",
-                }, { ui.glyph({ name = "menu-2", size = 16, color = "on_surface_variant" }) }),
-            })
-        end
+        if grip then body = withGrip(body, input, "Drag to a destination in Open windows") end
         table.insert(cells, body)
         if #cells == columns or index == #cards then
             table.insert(rows, ui.row({ gap = 6, height = rowHeight }, cells))

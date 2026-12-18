@@ -74,11 +74,15 @@ Switch to an empty workspace. Click the **grid button** in the header and choose
 - **Launchpad** shows large, labeled app icons under a centered search field. Scroll the grid or type to filter it. Click a grid tile to launch the app, even if it’s already running. Hover over a tile to pin or unpin it.
 - **Overview** starts on **Windows**, with one card per open window across workspaces and monitors. Search by app name or window title and click a card or press **Enter** to focus it. Choose **Apps** to launch an app instead. Switching views keeps your search. If Windows has no matches, Enter does nothing; Overview only falls back to Apps automatically when there are no windows or window display is disabled.
 
+**Overview filters** appear under **Windows**. Each capsule groups the numbered workspaces of one monitor. Select a colored monitor label to see its windows, a workspace number to narrow the grid, or **All** to reset. Badges count search matches. Dimmed workspaces remain selectable. Hover for the full connector and workspace name. Scroll the strip for additional rows. These buttons filter the grid; they don’t switch your desktop or change the dock.
+
+Counts reflect your search across all workspaces, before the selected filter. Empty workspaces remain available. Switching to Apps and back keeps the filter. If the selected workspace or monitor disappears, the grid returns to All.
+
 **Overview window cards** resize as the number of matches changes. Each shows the window title, an app badge and its workspace when known. With multiple monitors, a colored badge identifies the output. Overview uses icons by default. Choose **Preview** under **Default open window style** or use Dashboard’s photo button for snapshots. The same capture limits and privacy rules apply.
 
 - Hover over a card and click **×** to request a normal close. The app can still ask you to save.
 - Right-click a card for **Focus**, **Close window** and **Cancel**. The menu temporarily replaces the Windows/Apps tabs. Right-click the same card again or press **Esc** (with shortcut support) to dismiss it without clearing your search.
-- On Niri or a compatible Umbriel build, eligible cards also offer **Move here** and **Move to** another monitor’s active workspace. The current workspace is omitted. Moving a window here hides Overview because the workspace is no longer empty. Grouping and drag-and-drop remain in Dashboard.
+- On Niri or a compatible Umbriel build, eligible cards also offer **Move here** and **Move to** another monitor’s active workspace. The current workspace is omitted. Moving a window here hides Overview because the workspace is no longer empty. Application grouping remains in Dashboard.
 
 The **Launchpad and Overview dock** keeps pins in their saved order and shows other running apps after a divider. Search filters the grid, not the dock. Use the arrows to page through long lists.
 
@@ -123,7 +127,7 @@ Any remaining ties keep compositor order.
 
 **Flat** sorts the whole grid. Other layouts sort within each monitor or workspace, leaving headings in place. With application grouping enabled, the first window in the sorted list determines each group’s position. Expand a group to see its windows in the selected order. The Dashboard remembers this choice across restarts, independently of **All applications**. It doesn’t reorder Overview or the dock.
 
-Use the two sets of buttons in the **Open windows** header to switch layouts and styles. Active choices are highlighted. **Show window counts in headings** controls totals for the overview, monitors and workspaces; application groups retain their counts.
+Use the two sets of buttons in the **Open windows** header to switch layouts and styles. Active choices are highlighted. **Show window counts in headings and filters** controls totals for the window section, monitors, workspaces and Overview filters; application groups retain their counts.
 
 Choose **Default open window layout** in plugin settings. **Use previous grouping setting** honors the existing workspace toggle (Flat on new installs).
 
@@ -134,7 +138,9 @@ Choose **Default open window layout** in plugin settings. **Use previous groupin
 
 On **Niri** or a supported **Umbriel** build, right-click an individual window in **Flat** view to replace the grid with move options. Choose **Move here** to bring the window to the dashboard’s workspace, or select another monitor to send it to that monitor’s active workspace. The current location of the window is omitted. Moving a window here hides the dashboard because the workspace is no longer empty. Choose **Cancel** or press **Esc** (with shortcut support) to return. Expand application groups before moving a window. Umbriel excludes pinned, minimized, scratchpad and unassigned windows from moves.
 
-**Drag and drop (Umbriel only):** Enable **Drag windows in Flat view (Umbriel)** in plugin settings. This is off by default because it requires both Umbriel’s move-by-ID support and a Noctalia build with `ui.dragSource` and `ui.dropZone` enabled on plugin layers. The keyboard patch alone is not enough.
+**Drag and drop (Umbriel only):** Enable **Drag windows in Flat view and Overview (Umbriel)** in plugin settings. This is off by default because it requires both Umbriel’s move-by-ID support and a Noctalia build with `ui.dragSource` and `ui.dropZone` enabled on plugin layers. The keyboard patch alone is not enough.
+
+In **Overview**, drag a window card to a workspace button, including an empty or inactive workspace on another monitor. **All** and monitor buttons are filters only. A drop on the source workspace does nothing. If needed, scroll the destination into view before starting the drag. Workspace drops are not supported on Niri; click to filter or use the right-click menu for supported moves.
 
 In **Flat** view, drag anywhere on an individual window card except the **×** button, including on the app icon. The **Open windows** toolbar temporarily switches to **Move window**. Drop on **Drop here** or a monitor name, or release elsewhere to cancel. The toolbar returns when the drag ends. Targets stay inside the focused dashboard; you don’t drag across physical screens. Click or right-click the card itself as usual. Expand grouped applications first.
 

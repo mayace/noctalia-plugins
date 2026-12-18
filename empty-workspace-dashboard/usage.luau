@@ -127,27 +127,33 @@ function usage.identities(apps)
     return ids
 end
 
--- Include empty monitors and put the dashboard's workspace first.
-function usage.moveTargets(workspaces)
+-- Normally list active destinations with the focused one first. Overview also
+-- requests inactive workspaces, in stable monitor/index order, for its filters.
+function usage.moveTargets(workspaces, includeInactive)
     local targets = {}
     for _, ws in ipairs(workspaces) do
-        if ws.active and ws.output and ws.output ~= "" and ws.index then
-            table.insert(targets, { output = ws.output, workspace = ws.id, focused = ws.focused, index = ws.index })
+        if (includeInactive or ws.active) and ws.id and ws.output and ws.output ~= "" and ws.index then
+            table.insert(targets, { output = ws.output, workspace = ws.id, focused = ws.focused,
+                index = ws.index, name = ws.name })
         end
     end
     table.sort(targets, function(a, b)
-        if a.focused ~= b.focused then return a.focused end
-        return a.output < b.output
+        if not includeInactive and a.focused ~= b.focused then return a.focused end
+        if a.output ~= b.output then return a.output < b.output end
+        return tonumber(a.index) < tonumber(b.index)
     end)
     return targets
 end
 
--- Resolve against the latest filtered snapshot, not an index captured before a drag.
-function usage.moveDestination(group, id, workspace)
+-- Resolve by ID at drop time. Only Overview's Umbriel drops opt into inactive
+-- destinations; the presence of navigation metadata alone never enables moves.
+function usage.moveDestination(group, id, workspace, includeInactive)
     if not group or not group.targets then return nil end
+    local targets = group.targets
+    if includeInactive then targets = group.spaces or {} end
     for _, card in ipairs(group.cards) do
         if card.id == id and card.movable and card.workspace ~= workspace then
-            for _, target in ipairs(group.targets) do
+            for _, target in ipairs(targets) do
                 if target.workspace == workspace then return target end
             end
         end
@@ -211,19 +217,42 @@ function usage.filterWindows(groups, scores, matchesText)
     return result
 end
 
--- A nil list selects Apps. An empty list keeps Windows active during a failed
--- search, so Enter cannot accidentally launch a hidden application result.
--- Preserve selection by compositor ID across window additions and reordering.
-function usage.overviewSelection(allGroups, filteredGroups, showApps, selectedId)
+-- Count search matches before applying the optional scope. Workspace IDs survive
+-- renumbering and distinguish equal indices on different monitors. A nil list
+-- selects Apps; zero results within a scope must keep Windows active.
+function usage.overviewSelection(allGroups, filteredGroups, showApps, selectedId, scope)
     if showApps or #allGroups == 0 then return nil, nil end
+    local all = { key = "all", count = 0 }
+    local filters, outputs, workspaces = { all }, {}, {}
+    local active = all
+    local spaces = allGroups[1].spaces or {}
+    local multiple = #spaces > 1 and spaces[1].output ~= spaces[#spaces].output
+    for _, space in ipairs(spaces) do
+        if multiple and not outputs[space.output] then
+            local output = { key = "output:" .. space.output, output = space.output, count = 0 }
+            outputs[space.output] = output
+            table.insert(filters, output)
+            if output.key == scope then active = output end
+        end
+        local ws = { key = "workspace:" .. space.workspace, space = space, count = 0 }
+        workspaces[space.workspace] = ws
+        table.insert(filters, ws)
+        if ws.key == scope then active = ws end
+    end
     local cards, index = {}, 1
     for _, group in ipairs(filteredGroups) do
         for _, card in ipairs(group.cards) do
-            table.insert(cards, card)
-            if card.id == selectedId then index = #cards end
+            local output, ws = outputs[card.output], workspaces[card.workspace]
+            all.count = all.count + 1
+            if output then output.count = output.count + 1 end
+            if ws then ws.count = ws.count + 1 end
+            if active == all or active == output or active == ws then
+                table.insert(cards, card)
+                if card.id == selectedId then index = #cards end
+            end
         end
     end
-    return cards, index
+    return cards, index, filters, active.key
 end
 
 function usage.groupingEnabled(profile, default, scope, id)

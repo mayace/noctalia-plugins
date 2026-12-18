@@ -115,6 +115,10 @@ local function publishWindows()
         and usage.windowCards(windows, workspaces, identities) or {}
     local layout = profile.layout == "dashboard" and usage.preference(profile, "window_layout", layoutDefault()) or "flat"
     local groups = usage.windowGroups(cards, layout)
+    -- Filters work even without move support and include empty drop destinations.
+    if profile.layout == "overview" and groups[1] then
+        groups[1].spaces = usage.moveTargets(workspaces, true)
+    end
     if (profile.layout == "dashboard" or profile.layout == "overview") and layout == "flat" and groups[1] and movesEnabled then
         groups[1].targets = usage.moveTargets(workspaces)
     end

@@ -22,6 +22,93 @@ local function switcher(v)
     })
 end
 
+-- Change the window scope without resetting the shared query.
+local function selectScope(v, key)
+    v.controls.overviewScope = key
+    v.controls.dockGroup = nil
+    v.refocus()
+    v.render()
+end
+
+-- Keep the entire label and badge inside one clickable, droppable footprint.
+local function scopeButton(v, windows, filter, sticker, counts)
+    local space, output = filter.space, filter.output
+    local active = v.controls.overviewScope == filter.key
+    local label, tooltip = "All", "All windows"
+    if space then
+        label = tostring(space.index)
+        tooltip = space.output .. " · WS " .. label
+        if space.name and space.name ~= "" then tooltip ..= " · " .. space.name end
+    elseif output then
+        label, tooltip = sticker and sticker.text or output, "All windows on " .. output
+    end
+    local color = active and "on_primary" or (sticker and "#FFFFFF" or "on_surface")
+    if space and filter.count == 0 and not active then color = "on_surface/0.55" end
+    local size = math.min(132, 22 + 9 * #label)
+    local children = { ui.label({ text = label, fontSize = 13, fontWeight = "bold",
+        maxLines = 1, maxWidth = size - 12, color = color }) }
+    if counts and (not space or filter.count > 0) then
+        local count = tostring(filter.count)
+        size += 14 + 7 * #count
+        table.insert(children, ui.row({ height = 16, paddingH = 4, radius = 8, align = "center",
+            fill = active and "on_primary/0.18" or (sticker and "#FFFFFF33" or "on_surface/0.12") }, {
+            ui.label({ text = count, fontSize = 10, fontWeight = "bold", color = color }),
+        }))
+    end
+    local visual = ui.row({ width = size, height = 32, radius = 10, gap = 4, align = "center",
+        justify = "center", fill = active and "primary" or (sticker and sticker.fill) }, children)
+    local button = ui.column({ width = size, height = 32, gap = -32 }, {
+        visual, ui.button({ key = "filter:" .. filter.key, width = size, height = 32,
+            tooltip = tooltip, variant = "ghost", onClick = function() selectScope(v, filter.key) end }),
+    })
+    return space and windows.workspaceTarget(space, button, size) or button, size
+end
+
+-- Pack whole capsules first. Only a monitor wider than the strip needs internal
+-- rows; those rows scroll with the strip rather than nesting scroll targets.
+local function navigation(v, windows, width, stickers)
+    if #v.windowFilters < 2 then return nil, 0 end
+    local counts = noctalia.getConfig("show_window_counts")
+    local available = width - 8
+    local rows, capsules, used, rowHeight = {}, {}, 0, 0
+    local lines, buttons, lineWidth, widest = {}, {}, 0, 0
+    -- Leave the scrollbar inset free even when a capsule fills the row.
+    local function finishRow()
+        table.insert(rows, ui.row({ height = rowHeight, align = "center", justify = "center", gap = 8 }, capsules))
+        capsules, used, rowHeight = {}, 0, 0
+    end
+    local function finishLine()
+        table.insert(lines, ui.row({ height = 32, justify = "center", gap = 4 }, buttons))
+        widest = math.max(widest, lineWidth - 4)
+        buttons, lineWidth = {}, 0
+    end
+    local function finishCapsule()
+        finishLine()
+        local size, height = widest + 12, 36 * #lines + 4
+        if used + size > available then finishRow() end
+        table.insert(capsules, ui.column({ width = size, height = height, gap = 4, paddingH = 6,
+            paddingV = 4, radius = 14, fill = "surface/0.90", border = "on_surface/0.16", borderWidth = 1 }, lines))
+        used += size + 8
+        rowHeight = math.max(rowHeight, height)
+        lines, widest = {}, 0
+    end
+    local previous
+    for _, filter in ipairs(v.windowFilters) do
+        local output = filter.output or (filter.space and filter.space.output)
+        if #buttons > 0 and output ~= previous then finishCapsule() end
+        local button, size = scopeButton(v, windows, filter, stickers and stickers[filter.output], counts)
+        if lineWidth + size > available - 12 then finishLine() end
+        table.insert(buttons, button)
+        lineWidth += size + 4
+        previous = output
+    end
+    finishCapsule()
+    local single = #rows == 0 and rowHeight == 40
+    finishRow()
+    if single then return rows[1], 40 end
+    return ui.scroll({ key = "overview-scopes", height = 84, gap = 4 }, rows), 84
+end
+
 -- Replace the tabs temporarily, leaving the selected card and search visible.
 local function menu(v, windows, card)
     local function action(label, kind, variant, workspace)
@@ -105,6 +192,7 @@ local function tile(v, windows, card, width, imageHeight, active, sticker)
     local app = v.byId[card.app]
     local title = card.title or (app and app.name) or card.fallback
     local path = windows.snapshot(card.id)
+    width -= windows.overviewGrip(card)
     local imageWidth, height = width - 16, imageHeight + CAPTION
     local visual = ui.column({
         width = width, height = height, padding = 8, gap = 4,
@@ -126,8 +214,10 @@ end
 -- reduce the scroll viewport but should not rearrange the cards under the pointer.
 local function grid(v, windows, width)
     local cards = v.windowMatches
-    local columns, tileWidth, imageHeight = gridSize(#cards, width, v.dashboardHeight - 292)
     local stickers = windows.outputStickers()
+    local filters, filterHeight = navigation(v, windows, width, stickers)
+    local reserved = filters and (filterHeight + 8) or 0
+    local columns, tileWidth, imageHeight = gridSize(#cards, width, v.dashboardHeight - 292 - reserved)
     local rows, cells = {}, {}
     for index, card in ipairs(cards) do
         table.insert(cells, tile(v, windows, card, tileWidth, imageHeight, index == v.windowIndex,
@@ -138,11 +228,14 @@ local function grid(v, windows, width)
         end
     end
     if #cards == 0 then
-        table.insert(rows, ui.label({ text = "No matching windows", color = "on_surface_variant" }))
+        local message = v.controls.overviewScope == "all" and "No matching windows" or "No matching windows here · Select All to clear the filter"
+        table.insert(rows, ui.label({ text = message, color = "on_surface_variant" }))
     end
     local selected = cards[v.windowIndex]
-    return ui.scroll({ key = "overview-windows", flexGrow = 1, gap = GAP,
+    local results = ui.scroll({ key = "overview-windows", flexGrow = 1, gap = GAP,
         revealKey = selected and ("card:" .. selected.id) }, rows)
+    if not filters then return results end
+    return ui.column({ flexGrow = 1, gap = 8 }, { filters, results })
 end
 
 -- Reuse Launchpad's search, app grid, dock and footer in both views.

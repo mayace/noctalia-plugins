@@ -273,6 +273,33 @@ assert(active == 1 and visibleWindows[active].id == "4")
 visibleWindows, active = usage.overviewSelection(dockGroups, { dockGroups[1] }, false, "4")
 assert(active == 1 and visibleWindows[active].id == "1")
 
+-- Scope counts follow search before selecting a monitor or workspace. Empty
+-- destinations remain available and repeated workspace indices are independent.
+local spacesForOverview = usage.moveTargets({
+    { id = "b1", output = "B", index = 1, active = true },
+    { id = "a10", output = "A", index = 10 },
+    { id = "a2", output = "A", index = 2 },
+    { id = "a1", output = "A", index = 1, active = true },
+}, true)
+assert(spacesForOverview[1].workspace == "a1" and spacesForOverview[2].workspace == "a2")
+local overviewGroups = { { spaces = spacesForOverview, cards = {
+    { id = "1", output = "A", workspace = "a1", app = "browser" },
+    { id = "2", output = "B", workspace = "b1", app = "browser" },
+    { id = "3", output = "A", workspace = "a2", app = "editor" },
+} } }
+local matches = usage.filterWindows(overviewGroups, { browser = true }, function() return false end)
+local scoped, position, filters, scope = usage.overviewSelection(overviewGroups, matches, false, "1", "workspace:b1")
+assert(scope == "workspace:b1" and #scoped == 1 and scoped[position].id == "2")
+local counts = {}
+for _, filter in ipairs(filters) do counts[filter.key] = filter.count end
+assert(counts.all == 2 and counts["output:A"] == 1 and counts["output:B"] == 1)
+assert(counts["workspace:a1"] == 1 and counts["workspace:a2"] == 0 and counts["workspace:a10"] == 0)
+scoped, position = usage.overviewSelection(overviewGroups, overviewGroups, false, "3", "output:A")
+assert(#scoped == 2 and position == 2 and scoped[position].id == "3")
+assert(#usage.overviewSelection(overviewGroups, matches, false, nil, "workspace:a2") == 0)
+scoped, position, filters, scope = usage.overviewSelection(overviewGroups, matches, false, "2", "workspace:removed")
+assert(scope == "all" and #scoped == 2 and position == 2)
+
 local dock = usage.dockEntries(pins, dockGroups)
 assert(#dock == 6 and dock[1].pinned and dock[1].app == "idle" and #dock[1].windows == 0)
 assert(dock[2].pinned and #dock[2].windows == 2 and dock[2].windows[2].id == "4")

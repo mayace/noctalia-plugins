@@ -72,13 +72,15 @@ assert(commands[#commands].action == "show" and commands[#commands].id == "dashb
 -- Switching to the dock-only layout must drop the available move commands.
 settings.show_windows, settings.window_layout = true, "workspace"
 a.index, b.index = 1, 2
+table.insert(snapshot.workspaces, { id = 4, index = 3, output = "B", active = false, window_count = 0 })
 snapshot.windows = { { id = "editor", workspace = a.id, title = "Editor" } }
 state.profile.layout = "overview"
 step("windows")
 local group = state.openWindows[1]
 assert(group.cards[1].movable and group.cards[1].id == "editor")
 assert(#group.targets == 2 and group.targets[1].workspace == b.id and group.targets[1].focused)
+assert(#group.spaces == 3 and group.spaces[3].workspace == 4)
 state.profile.layout = "launchpad"
 step("windows")
-assert(state.openWindows[1].targets == nil)
+assert(state.openWindows[1].targets == nil and state.openWindows[1].spaces == nil)
 print("Persistence tests passed")

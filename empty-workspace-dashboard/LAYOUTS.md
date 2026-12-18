@@ -55,12 +55,13 @@ The macOS-inspired grid uses large labeled icons and centered search. Usage rank
 ```text
                  [ Search… ]
               [ Windows | Apps ]
+         [ All (4)  WS 1 (2)  WS 2 (2) ]
      [ Window on WS 1 ] [ Window on WS 2 ]
-     [ Window on WS 3 ] [ Window on WS 4 ]
+     [ Window on WS 1 ] [ Window on WS 2 ]
            [ Pins • (2) | Running • ]
 ```
 
-This GNOME Activities-inspired layout shows individual windows across workspaces and monitors. The grid adapts to the match count and usable space. Cards show a title, app and workspace, with monitor badges on multi-output setups. Optional previews fall back to app icons. Click or press Enter to focus, hover for the close button, or right-click to replace the tabs with actions for the selected window. Supported destinations include the current empty workspace and other monitors’ active workspaces. Apps reuses Launchpad’s grid. Both views share a query and dock. When no windows exist or window display is disabled, Apps becomes the fallback. A query with no matching windows leaves Windows active.
+This GNOME Activities-inspired layout shows individual windows across workspaces and monitors. The grid adapts to the match count and usable space. Cards show a title, app and workspace, with monitor badges on multi-output setups. Optional previews fall back to app icons. Click or press Enter to focus, hover for the close button, or right-click to replace the tabs with actions for the selected window. Supported destinations include the current empty workspace and other monitors’ active workspaces. Apps reuses Launchpad’s grid. Both views share a query and dock. When no windows exist or window display is disabled, Apps becomes the fallback. A query or filter with no matches leaves Windows active. Monitor and workspace filters narrow only the window grid. Their counts reflect the search across all workspaces. All stays separate. Monitor capsules wrap as units; an oversized capsule wraps its workspace buttons internally and scrolls with the strip. With Umbriel drag support enabled, workspace buttons also accept window drops.
 
 ## Styles and window options
 

@@ -194,6 +194,18 @@ assert(not usage.moveDestination(group, "b", "v")) -- no longer movable
 assert(not usage.moveDestination(group, "closed", "v"))
 assert(not usage.moveDestination(group, "a", "removed"))
 assert(not usage.moveDestination(nil, "a", "v"))
+-- Only Overview's explicit workspace drop path can target an inactive workspace.
+group.spaces = { { workspace = "hidden", output = "DP-2", index = 4 } }
+assert(not usage.moveDestination(group, "a", "hidden"))
+assert(usage.moveDestination(group, "a", "hidden", true).index == 4)
+group.spaces[1].index = 6
+local hidden = usage.moveDestination(group, "a", "hidden", true)
+assert(table.concat(umbriel.moveCommand("a", hidden), " ")
+    == "umbriel msg window-move-to-workspace-silent --index 6 --output DP-2 --window a")
+assert(not usage.moveDestination(group, "b", "hidden", true))
+assert(not usage.moveDestination({ cards = eligible, spaces = group.spaces }, "a", "hidden", true))
+group.spaces = {}
+assert(not usage.moveDestination(group, "a", "hidden", true))
 
 umbriel.subscribe(update)
 send("workspaces", { { id = "u", output = "DP-1", occupied = false, window_count = 0, focused = true, active = true } })

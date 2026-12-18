@@ -25,7 +25,7 @@ local pins, recent, frequent = {}, {}, {}
 local catalog
 local byId = {}
 local matches = {}
-local windowMatches, windowIndex
+local windowMatches, windowIndex, windowFilters
 local query = ""
 local selected = 1
 local searchKey = outputName and noctalia.getConfig("visibility") ~= "focused" and ("search:" .. outputName)
@@ -278,7 +278,7 @@ local function view()
         catalog = catalog, byId = byId, matches = matches, selected = selected, resultLimit = resultLimit,
         query = query, scores = scores, pins = pins, hoveredPin = hoveredPin, recent = recent, frequent = frequent,
         allWindows = allWindows, openWindows = openWindows, failure = failure,
-        largeTiles = usesDock(), windowMatches = windowMatches, windowIndex = windowIndex,
+        largeTiles = usesDock(), windowMatches = windowMatches, windowIndex = windowIndex, windowFilters = windowFilters,
         render = render, interactive = interactive, fail = fail, searchInput = searchInput, refocus = refocus,
         appIcon = appIcon, togglePin = togglePin, launch = launch, scrolled = scrolled,
         lastOpened = lastOpened, openCount = openCount,
@@ -301,10 +301,13 @@ render = function()
     if not usesDock() or controls.choosingLayout or controls.confirming or passive then
         controls.dockGroup = nil
     end
-    windowMatches, windowIndex = nil, nil
+    windowMatches, windowIndex, windowFilters = nil, nil, nil
     if layout == "overview" then
-        windowMatches, windowIndex = usage.overviewSelection(allWindows, openWindows, controls.overviewApps, controls.windowId)
+        local scope
+        windowMatches, windowIndex, windowFilters, scope = usage.overviewSelection(
+            allWindows, openWindows, controls.overviewApps, controls.windowId, controls.overviewScope)
         if windowMatches then
+            controls.overviewScope = scope
             local card = windowMatches[windowIndex]
             controls.windowId = card and card.id
         end
@@ -427,7 +430,7 @@ noctalia.state.watch("profile", function(value)
     local sortChanged = layout ~= "compact" and query == "" and profile.appSort ~= value.appSort
     if profile.layout ~= value.layout then
         controls.choosingLayout, controls.dockGroup = false, nil
-        controls.overviewApps, controls.windowId = false, nil
+        controls.overviewApps, controls.windowId, controls.overviewScope = false, nil, nil
     end
     profile = value
     refresh(sortChanged)
@@ -476,7 +479,7 @@ local function watchPersistentViews()
             query, savedQuery, savedSelection = "", "", 1
             searchId += 1
             controls.showingHelp, controls.choosingStyle, controls.confirming, controls.choosingLayout = false, false, false, false
-            controls.overviewApps, controls.windowId = false, nil
+            controls.overviewApps, controls.windowId, controls.overviewScope = false, nil, nil
             filter()
         end
         if inactive or workspace ~= id then
