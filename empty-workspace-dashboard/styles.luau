@@ -87,4 +87,21 @@ function styles.noMatches()
     return ui.label({ text = "No matches", color = "on_surface_variant", fontSize = 13 })
 end
 
+-- Overlay the count inside the square icon footprint, scaling down for Dashboard cards.
+function styles.countedIcon(image, size, count)
+    if count < 2 then return image end
+    local height, padding, font = 16, 5, 11
+    if size <= 20 then
+        height, padding, font = 12, 2, 9
+    elseif size <= 28 then
+        height, padding, font = 14, 3, 10
+    end
+    return ui.column({ width = size, height = size, gap = -height, align = "end" }, {
+        ui.row({ width = size, height = size, align = "center", justify = "center" }, { image }),
+        ui.row({ height = height, paddingH = padding, radius = height / 2, fill = "primary", align = "center" }, {
+            ui.label({ text = tostring(count), color = "on_primary", fontSize = font }),
+        }),
+    })
+end
+
 return styles

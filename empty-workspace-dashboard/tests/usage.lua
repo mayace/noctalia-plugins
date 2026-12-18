@@ -214,6 +214,29 @@ assert(#usage.applicationCards(all.cards, {})[1].members == 3)
 local ws = usage.windowGroups(sameApp, "workspace")
 assert(#usage.applicationCards(ws[1].cards, {})[1].members == 2)
 assert(usage.applicationCards(ws[2].cards, {})[1].id == "3")
+-- A close-all confirmation covers exactly the displayed scope and matching IDs.
+do
+    local request = usage.applicationCards(ws[1].cards, {})[1]
+    request.scope, request.scopeId = ws[1].scope, ws[1].scopeId
+    assert(usage.confirmedGroup(ws, request) == ws[1])
+    assert(not usage.confirmedGroup({ ws[2] }, request))
+    assert(not usage.confirmedGroup(usage.windowGroups(sameApp, "columns"), request))
+    local outputs = usage.windowGroups(sameApp, "rows")
+    request.scope, request.scopeId = outputs[1].scope, outputs[1].scopeId
+    assert(usage.confirmedGroup(outputs, request) == outputs[1])
+
+    local a, b, c = sameApp[1], sameApp[2], sameApp[3]
+    a.title, b.title, c.title = "match", "match", "other"
+    local filtered = usage.filterWindows({ all }, {}, function(text) return text == "match" end)
+    request = usage.applicationCards(filtered[1].cards, {})[1]
+    assert(usage.confirmedGroup(filtered, request))
+    assert(usage.confirmedGroup({ { cards = { b, a } } }, request))
+    assert(not usage.confirmedGroup({ all }, request))
+    assert(not usage.confirmedGroup({ { cards = { a } } }, request))
+    assert(not usage.confirmedGroup({ { cards = { a, c } } }, request))
+    request.members = { a, a }
+    assert(not usage.confirmedGroup(filtered, request))
+end
 local prefs5 = usage.restore({ outputGrouping = { A = true } })
 local function enabled(group)
     return usage.groupingEnabled(prefs5, false, group.scope, group.scopeId)

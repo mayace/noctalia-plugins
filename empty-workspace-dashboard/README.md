@@ -96,7 +96,9 @@ In Dashboard mode, hover over a pinned app and click the filled pin in the top-r
 
 **Open windows** appears below pins in Dashboard mode. Each card shows a window title, workspace and monitor. Click a card or use **Tab / Shift+Tab** and **Enter** to focus that window through `umbriel msg window-focus` or `niri msg action focus-window --id`. Scroll for more windows. Turn off **Show open windows in Dashboard, Launchpad and Overview** to hide the section, disable Overview’s Windows view and hide running apps in the dock. Window titles stay in memory and do not require usage tracking.
 
-Hover over an individual window card and click **×** in the top-right corner to close that window without focusing it first. Expand application groups to close individual windows. The dashboard doesn’t ask for confirmation, but the application can still prompt you to save changes.
+Hover over an individual window card and click **×** in the top-right corner to close it without focusing it first. Dashboard doesn’t ask for confirmation for a single window. Applications can still prompt you to save changes.
+
+A badge on an application icon shows how many windows are in the group. Hover over the group and click **×** to review the count, then choose **Close all** or **Cancel**. **Esc** also cancels with shortcut support. This closes only the windows counted by the badge, respecting search, workspace and monitor filters. If the group’s membership changes, Dashboard cancels the request. To close just one window, expand the group and use that window’s **×**.
 
 In plugin settings, **Minimum visible window rows** (0–10, default **0**) and **Maximum visible window rows** (1–10, default **2**) control when scrolling starts. By default, the section hides when no windows are open, grows from one to two rows, then scrolls. A positive minimum reserves rows even when empty. Set both values to **2** to reserve two rows. If the minimum exceeds the maximum, the minimum wins. Headings don’t count as rows. Available space can limit how many rows fit.
 

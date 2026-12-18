@@ -8,7 +8,7 @@ local toolbar = require("./toolbar.luau")
 local v
 local windows = {}
 
-local movingId
+local movingId, pendingClose
 local choosingSort = false
 
 -- Run the action against the card's ID without first changing focus.
@@ -230,7 +230,7 @@ local function overviewHeader(layout)
     if not v.showingHelp then return header end
     table.insert(help.window_layout, toolbar.helpLine("photo", hoverEnabled and "Hover a window for a larger preview"
         or "Enable hover previews in Settings", hoverEnabled))
-    table.insert(help.window_layout, toolbar.helpLine("x", "Hover an individual window and click × to close it."))
+    table.insert(help.window_layout, toolbar.helpLine("x", "Hover and click × to close a window or confirm closing a group."))
     table.insert(help.window_style, toolbar.helpLine("sort-ascending-letters", "Sort windows · " .. sortSummary(levels), #levels > 0))
     local guide = ui.column({ key = "window-guide", padding = 6, radius = 8, fill = v.dashboardStyle.segment }, {
         ui.row({ gap = 12 }, {
@@ -293,18 +293,36 @@ local function onWindowHover(state, key)
     v.render()
 end
 
--- Keep the corner outside the drag source and require a direct hover before closing.
-local function withCloseButton(body, id, width, height)
+-- A group request must still match the filtered scope when the user confirms.
+local function validClose(request)
+    if not v.dashboard or not v.interactive() or v.showingHelp then return false end
+    local group = usage.confirmedGroup(v.openWindows, request)
+    return group and groupsApps(group)
+end
+
+-- Request a normal close so the application can still prompt to save changes.
+local function closeWindow(id)
+    local command = compositor.closeCommand(id)
+    if command then windowAction(command, "close") end
+end
+
+-- Keep the corner outside the drag source. Groups pass a scoped request instead of closing directly.
+local function withCloseButton(body, id, width, height, request)
     local children = { body }
     if hoverId == id and not draggingId then
         table.insert(children, ui.row({
             key = "close:" .. id, width = 20, height = 20, radius = v.dashboardStyle.radius or 10,
-            align = "center", justify = "center", fill = "surface", tooltip = "Close window",
+            align = "center", justify = "center", fill = "surface", tooltip = request and request.prompt or "Close window",
             onHover = "onWindowHover",
             onClick = function()
                 if hoverId ~= id or not overClose or not v.interactive() or draggingId then return end
-                local command = compositor.closeCommand(id)
-                if command then windowAction(command, "close") end
+                if request then
+                    pendingClose = request
+                    choosingSort = false
+                    v.render()
+                else
+                    closeWindow(id)
+                end
             end,
         }, { ui.glyph({ name = "x", size = 16, color = overClose and "error" or "on_surface" }) }))
     end
@@ -389,7 +407,8 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
     local handles = drag and noctalia.getConfig("use_drag_handles")
     local stickers = style == "icons" and not group.label and outputStickers()
     if style == "icons" then
-        local cellWidth = states and 74 or (stickers and 54 or 40)
+        -- The count overlays the icon, so grouping needs no extra space.
+        local cellWidth = stickers and 54 or 40
         if handles then cellWidth += GRIP end
         columns = math.max(1, math.floor((width + 6) / (cellWidth + 6)))
         width = cellWidth
@@ -400,7 +419,9 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
         local bodyWidth = grip and width - GRIP or width
         local app = v.byId[window.app]
         local title = window.title or (app and app.name) or window.fallback
-        local icon = v.appIcon(app, "on_surface", style == "compact" and 20 or 28)
+        local size = style == "compact" and 20 or 28
+        local icon = v.appIcon(app, "on_surface", size)
+        if window.members then icon = styles.countedIcon(icon, size, #window.members) end
         local output = window.output
         if stickers and window.members then
             output = window.members[1].output
@@ -413,8 +434,15 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
         end
         local sticker = stickers and stickers[output]
         local content = { sticker and stickerIcon(icon, sticker) or icon }
-        local tooltip
+        local tooltip, request
+        local cardId = window.id
         if window.members then
+            -- The same application can have separate close targets on several monitors.
+            cardId = (group.scope or "flat") .. ":" .. (group.scopeId or "") .. ":" .. window.id
+            request = {
+                scope = group.scope, scopeId = group.scopeId, id = window.id, members = window.members,
+                prompt = "Close all " .. #window.members .. " " .. title .. " windows",
+            }
             local open = states[window.id]
             local count = tostring(#window.members)
             tooltip = (open and "Collapse " or "Expand ") .. title .. " (" .. count .. ")"
@@ -424,7 +452,6 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
                 table.insert(content, ui.spacer({ flexGrow = 1 }))
                 table.insert(content, ui.glyph({ name = open and "chevron-down" or "chevron-right", size = 16, color = "primary" }))
             end
-            table.insert(content, ui.label({ text = count, fontSize = 12, color = "primary" }))
         elseif style == "preview" then
             content = previewCard(window, title, icon, bodyWidth)
         elseif style ~= "icons" then
@@ -450,10 +477,10 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
             end
             table.insert(content, ui.column({ gap = 2 }, text))
         end
-        local canHover = not focusOnly and v.interactive() and not window.members and window.id and window.id ~= ""
-        if canHover and hoverId == window.id then hoverCard = window end
+        local canHover = not focusOnly and v.interactive() and cardId and cardId ~= ""
+        if canHover and hoverId == cardId then hoverCard = window end
         local input = {
-            key = window.id, width = bodyWidth, height = rowHeight - 4,
+            key = cardId, width = bodyWidth, height = rowHeight - 4,
             onHover = canHover and "onWindowHover" or nil,
             tooltip = tooltip or (title .. " · " .. window.location),
             onClick = function()
@@ -493,7 +520,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
             for key, value in pairs(input) do card[key] = value end
             body = ui.row(card, content)
         end
-        if canHover then body = withCloseButton(body, window.id, bodyWidth, input.height) end
+        if canHover then body = withCloseButton(body, cardId, bodyWidth, input.height, request) end
         if grip then
             body = ui.row({ key = window.id, width = width, height = input.height }, {
                 body, windowDragSource({
@@ -569,7 +596,26 @@ local function moveRows(group, window, rowHeight)
     return rows
 end
 
--- Size the window grid or move chooser within the dashboard's remaining budget.
+-- Replace the grid with one confirmation row, even in the smallest window layout.
+local function closeChooser(request)
+    return ui.row({ key = "window-close-group", height = windowGridHeight, align = "center", gap = 8 }, {
+        ui.label({ text = request.prompt .. "?", maxLines = 1, maxWidth = v.cardWidth - 230 }),
+        ui.button({ text = "Cancel", controlSize = "sm", onClick = function()
+            pendingClose = nil
+            v.render()
+        end }),
+        ui.button({ text = "Close all", controlSize = "sm", onClick = function()
+            if pendingClose ~= request then return end
+            pendingClose = nil
+            if validClose(request) then
+                for _, member in ipairs(request.members) do closeWindow(member.id) end
+            end
+            v.render()
+        end }),
+    })
+end
+
+-- Size the window grid or inline chooser within the dashboard's remaining budget.
 local function windowGrid(layout, minimum, budget)
     local rows = {}
     local available = v.cardWidth + 6
@@ -581,6 +627,10 @@ local function windowGrid(layout, minimum, budget)
     local function gridHeight(count, headings)
         return usage.windowGridHeight(count, minimum, maximum, rowHeight, headings,
             budget - WINDOW_SCROLL_INSET) + WINDOW_SCROLL_INSET
+    end
+    if pendingClose then
+        windowGridHeight = gridHeight(1, {})
+        return closeChooser(pendingClose)
     end
     if movingId then
         local group = v.openWindows[1]
@@ -629,6 +679,7 @@ function windows.begin(view)
     v = view
     previewIds, hoverCard, windowGridHeight = {}, nil, 0
     if not v.dashboard or v.showingHelp or #v.allWindows == 0 then movingId = nil end
+    if pendingClose and not validClose(pendingClose) then pendingClose = nil end
     if not v.dashboard or movingId or draggingId then choosingSort = false end
 end
 
@@ -644,7 +695,7 @@ end
 function windows.finish()
     -- Revalidate against the rendered cards after filtering, grouping or entering Help.
     if not hoverCard then hoverId, hoverDeadline, overClose = nil, nil, nil end
-    local showHover = hoverEnabled and hoverCard and not hoverDeadline
+    local showHover = hoverEnabled and hoverCard and not hoverCard.members and not hoverDeadline
     if showHover and windowStyle() ~= "preview" then previewIds = { hoverId } end
     -- Only request snapshots for individual cards, never for collapsed groups or Help.
     local signature = table.concat(previewIds, "\n")
@@ -661,7 +712,7 @@ function windows.overlay(panel, hoverSpace)
     local available = hoverSpace - windowGridHeight
     local height = math.min(hoverSize.height, math.max(hoverSizes.small.height, available))
     local width = math.floor(hoverSize.width * height / hoverSize.height)
-    if hoverCard and not hoverDeadline then table.insert(children, hoverPanel(hoverCard, width, height)) end
+    if hoverCard and not hoverCard.members and not hoverDeadline then table.insert(children, hoverPanel(hoverCard, width, height)) end
     return ui.column({ height = v.dashboardHeight, gap = -(height + hoverFooter), align = "center" }, children)
 end
 
@@ -672,6 +723,10 @@ windows.onWindowDragEnd = onWindowDragEnd
 
 -- Escape dismisses the active inline window chooser before closing the dashboard.
 function windows.cancelChooser()
+    if pendingClose then
+        pendingClose = nil
+        return true
+    end
     if choosingSort then
         choosingSort = false
         return true
@@ -700,7 +755,7 @@ end
 -- Focus loss clears pointer state; leaving a workspace also clears expansion.
 function windows.reset(workspaceChanged)
     if workspaceChanged then expanded = {} end
-    movingId, draggingId, choosingSort = nil, nil, false
+    movingId, draggingId, pendingClose, choosingSort = nil, nil, nil, false
     hoverId, hoverDeadline, overClose, previewPaths, requested = nil, nil, nil, {}, ""
 end
 

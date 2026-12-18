@@ -1,18 +1,7 @@
 local usage = require("./usage.luau")
+local styles = require("./styles.luau")
 local dock = {}
 local page = 1
-
--- Keep the count inside the icon footprint so running and idle pins align.
-local function icon(v, app, count)
-    local image = v.appIcon(app, "on_surface", 42)
-    if count < 2 then return image end
-    return ui.column({ width = 42, height = 42, gap = -16, align = "end" }, {
-        image,
-        ui.row({ height = 16, paddingH = 5, radius = 8, fill = "primary", align = "center" }, {
-            ui.label({ text = tostring(count), color = "on_primary", fontSize = 11 }),
-        }),
-    })
-end
 
 -- Either click toggles the same menu for a multi-window app.
 local function toggle(v, entry)
@@ -101,7 +90,7 @@ local function item(v, windows, entry)
         radius = v.dashboardStyle.radius or 10,
         fill = entry.key == v.controls.dockGroup and "primary/0.20" or "surface/0",
     }, {
-        icon(v, app, count),
+        styles.countedIcon(v.appIcon(app, "on_surface", 42), 42, count),
         ui.box({ width = 5, height = 5, radius = 3, fill = count > 0 and "primary" or "surface/0" }),
     })
     -- Only a button receives secondary clicks on stock Noctalia. Overlay a single

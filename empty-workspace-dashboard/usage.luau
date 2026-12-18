@@ -302,6 +302,28 @@ function usage.applicationCards(cards, expanded)
     return result
 end
 
+-- Only authorize the original visible app group. Ordering may change, but not membership.
+function usage.confirmedGroup(groups, request)
+    for _, group in ipairs(groups) do
+        if group.scope == request.scope and group.scopeId == request.scopeId then
+            local remaining = {}
+            for _, member in ipairs(request.members) do
+                if not member.id or member.id == "" or remaining[member.id] then return nil end
+                remaining[member.id] = true
+            end
+            for _, card in ipairs(group.cards) do
+                if applicationKey(card) == request.id then
+                    if not remaining[card.id] then return nil end
+                    remaining[card.id] = nil
+                end
+            end
+            if #request.members > 1 and not next(remaining) then return group end
+            return nil
+        end
+    end
+    return nil
+end
+
 -- Merge running apps across outputs without changing pin order or the source groups.
 -- Unknown app IDs can group together, but unrelated unidentified windows stay separate.
 function usage.dockEntries(pins, groups)
