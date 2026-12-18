@@ -42,7 +42,7 @@ local function switcher(v)
             end,
         }))
     end
-    return ui.row({ gap = 6, justify = "center", align = "center" }, tabs)
+    return ui.row({ height = launchpad.tabHeight, gap = 6, justify = "center", align = "center" }, tabs)
 end
 
 -- Change the window scope without resetting the shared query.
@@ -184,21 +184,33 @@ local function menu(v, windows, card)
         border = "primary/0.35", borderWidth = 1 }, rows)
 end
 
--- Maximize the usable preview size for the number of matches. Keep a minimum
--- width for badges and a minimum image height, scrolling on crowded outputs.
-local function gridSize(count, width, height)
+-- A positive target fits whole rows before scrolling. Zero keeps adaptive sizing.
+-- Sparse results can use fewer rows and larger previews, up to the same target.
+local function gridSize(count, width, height, target)
     local available = width - 8 + GAP -- scroll inset and trailing gap
-    local limit = math.min(count, math.floor(available / (236 + GAP)))
+    local limit = math.min(count, math.max(1, math.floor(available / (236 + GAP))))
+    local first, minimum = 1, 80
+    if target > 0 and count > 0 then
+        minimum = 64 -- keep the fallback app icon inside the preview
+        local capacity = math.max(1, math.floor((height + GAP) / (CAPTION + minimum + GAP)))
+        local visible = math.min(target, capacity)
+        if math.ceil(count / limit) >= visible then
+            local rowHeight = math.floor((height + GAP) / visible) - GAP
+            local tileWidth = math.min(800, math.floor(available / limit) - GAP)
+            return limit, tileWidth, math.max(minimum, rowHeight - CAPTION)
+        end
+        first = math.ceil(count / visible)
+    end
     local columns, tileWidth, imageHeight = 1, 0, 0
-    for n = 1, limit do
+    for n = first, limit do
         local rows = math.ceil(count / n)
         local w = math.min(800, math.floor(available / n) - GAP)
         local h = math.min(math.floor((w - 16) * 9 / 16), math.floor((height + GAP) / rows) - GAP - CAPTION)
-        if h > imageHeight or (n == limit and imageHeight < 80) then
+        if h > imageHeight or (n == limit and imageHeight < minimum) then
             columns, tileWidth, imageHeight = n, w, h
         end
     end
-    return columns, tileWidth, math.max(80, imageHeight)
+    return columns, tileWidth, math.max(minimum, imageHeight)
 end
 
 -- Use the same monitor colors and abbreviations as Dashboard's window stickers.
@@ -246,15 +258,15 @@ local function tile(v, windows, card, width, imageHeight, active, sticker)
     return windows.overviewCard(card, visual, width, height, title .. " · " .. card.location)
 end
 
--- Reserve space for the search, tabs, dock and footer. A temporary menu may
--- reduce the scroll viewport but should not rearrange the cards under the pointer.
-local function grid(v, windows, width)
+-- Subtract navigation from the width and height allocated by Launchpad.
+local function grid(v, windows, width, height)
     local cards = v.windowMatches
     local stickers = windows.outputStickers()
     local mode = navigationMode(v)
     local filters, filterHeight, rail = navigation(v, windows, width, stickers, mode)
     local reserved = filterHeight > 0 and (filterHeight + 8) or 0
-    local columns, tileWidth, imageHeight = gridSize(#cards, width - rail, v.dashboardHeight - 292 - reserved)
+    local target = noctalia.getConfig("overview_visible_rows") or 3
+    local columns, tileWidth, imageHeight = gridSize(#cards, width - rail, height - reserved, target)
     local rows, cells = {}, {}
     for index, card in ipairs(cards) do
         table.insert(cells, tile(v, windows, card, tileWidth, imageHeight, index == v.windowIndex,

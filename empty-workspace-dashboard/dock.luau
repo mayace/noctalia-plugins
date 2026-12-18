@@ -1,6 +1,6 @@
 local usage = require("./usage.luau")
 local styles = require("./styles.luau")
-local dock = {}
+local dock = { stripHeight = 54 + 2 * 6 } -- icon hit area plus vertical padding
 local page = 1
 
 -- Either click toggles the same menu for a multi-window app.
@@ -156,7 +156,7 @@ function dock.panel(v, windows, width)
     end
     if pages > 1 then arrow(1, "chevron-right", "Next dock apps") end
     if not selected then v.controls.dockGroup = nil end
-    local strip = ui.row({ justify = "center", align = "center" }, {
+    local strip = ui.row({ height = dock.stripHeight, justify = "center", align = "center" }, {
         ui.row({ key = "dock", paddingH = 12, paddingV = 6, gap = 6, align = "center",
             fill = v.dashboardStyle.toolbar, radius = v.dashboardStyle.radius or 22,
             border = v.dashboardStyle.border, borderWidth = 1 }, items),

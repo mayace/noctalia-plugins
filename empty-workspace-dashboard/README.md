@@ -74,6 +74,8 @@ Switch to an empty workspace. Click the **grid button** in the header and choose
 - **Launchpad** shows large, labeled app icons under a centered search field. Scroll the grid or type to filter it. Click a grid tile to launch the app, even if it’s already running. Hover over a tile to pin or unpin it.
 - **Overview** starts on **Windows**, with one card per open window across workspaces and monitors. Search by app name or window title and click a card or press **Enter** to focus it. Choose **Apps** to launch an app instead. Switching views keeps your search. If Windows has no matches, Enter does nothing; Overview only falls back to Apps automatically when there are no windows or window display is disabled.
 
+**Overview visible rows** targets **3** full rows before scrolling. Choose **1–6** in plugin settings, or **0** for Auto. The grid uses fewer rows when space is tight or there are fewer matches. It accounts for the dock and navigation layout; temporary menus can cover part of the grid without resizing cards.
+
 **Overview filters** appear under **Windows**. Select a monitor to see its windows, a workspace number to narrow the grid, or **All** to reset. Badges count search matches. Dimmed workspaces remain selectable. Hover for the full connector and workspace name. These buttons filter the grid; they don’t switch your desktop or change the dock.
 
 Click the navigation button beside **Windows / Apps** to cycle through three arrangements:

@@ -21,6 +21,8 @@
   "settings.window_max_rows_description": "Scroll beyond this many rows. The minimum takes precedence if higher. Available space may limit both.",
   "settings.group_applications": "Group windows by application by default",
   "settings.show_window_counts": "Show window counts in headings and filters",
+  "settings.overview_visible_rows": "Overview visible rows",
+  "settings.overview_visible_rows_description": "Target 1–6 full rows before scrolling, or 0 for Auto. Small panels and fewer windows can show fewer rows.",
   "settings.overview_navigation": "Default Overview navigation",
   "settings.navigation_capsules": "Capsules",
   "settings.navigation_hierarchical": "Hierarchical",

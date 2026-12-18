@@ -179,6 +179,16 @@ options = [
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
+key = "overview_visible_rows"
+type = "int"
+label_key = "settings.overview_visible_rows"
+description_key = "settings.overview_visible_rows_description"
+default = 3
+min = 0
+max = 6
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
 key = "window_style"
 type = "select"
 label_key = "settings.window_style"
