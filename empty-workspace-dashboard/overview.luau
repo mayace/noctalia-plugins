@@ -87,11 +87,10 @@ local function scopeButton(v, windows, filter, sticker, counts)
     return space and windows.workspaceTarget(space, button, size) or button, size
 end
 
--- Pack groups into the top strip or left rail. Oversized groups wrap internally
--- so there is only one scroll target, including while dragging a window.
-local function navigation(v, windows, width, stickers)
+-- Use the grid's mode to pack groups into the top strip or left rail.
+-- Oversized groups wrap internally to keep a single scroll target during drags.
+local function navigation(v, windows, width, stickers, mode)
     if #v.windowFilters < 2 then return nil, 0, 0 end
-    local mode = navigationMode(v)
     local sidebar = mode == "sidebar"
     local hierarchical = mode == "hierarchical"
     local dragging = windows.dragging()
@@ -252,7 +251,8 @@ end
 local function grid(v, windows, width)
     local cards = v.windowMatches
     local stickers = windows.outputStickers()
-    local filters, filterHeight, rail = navigation(v, windows, width, stickers)
+    local mode = navigationMode(v)
+    local filters, filterHeight, rail = navigation(v, windows, width, stickers, mode)
     local reserved = filterHeight > 0 and (filterHeight + 8) or 0
     local columns, tileWidth, imageHeight = gridSize(#cards, width - rail, v.dashboardHeight - 292 - reserved)
     local rows, cells = {}, {}
@@ -269,11 +269,13 @@ local function grid(v, windows, width)
         table.insert(rows, ui.label({ text = message, color = "on_surface_variant" }))
     end
     local selected = cards[v.windowIndex]
-    local results = ui.scroll({ key = "overview-windows", flexGrow = 1, gap = GAP,
+    -- Rebuild the expanding region above the dock when the flex axis or filter height changes.
+    local results = ui.scroll({ key = "overview-windows:" .. mode, flexGrow = 1, gap = GAP,
         revealKey = selected and ("card:" .. selected.id) }, rows)
     if not filters then return results end
-    if rail > 0 then return ui.row({ flexGrow = 1, gap = GAP }, { filters, results }) end
-    return ui.column({ flexGrow = 1, gap = 8 }, { filters, results })
+    local container = { key = "overview-grid:" .. mode, flexGrow = 1, gap = rail > 0 and GAP or 8 }
+    if rail > 0 then return ui.row(container, { filters, results }) end
+    return ui.column(container, { filters, results })
 end
 
 -- Reuse Launchpad's search, app grid, dock and footer in both views.
