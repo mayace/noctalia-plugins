@@ -1,6 +1,7 @@
 if noctalia.compositor.name() ~= "umbriel" then return end
 local position = require("./umbriel.luau")
 local state, shown = {}, nil
+local showHandle = noctalia.getConfig("show_handle")
 
 -- An application can set its ID after mapping or switch tabs without moving columns.
 local function sameApps(a, b)
@@ -17,21 +18,25 @@ local function refresh()
     if state.overview and state.overview.open then
         if shown and not shown.suspended then
             shown.suspended = true
-            noctalia.layer.hide("count")
-            noctalia.layer.configure("navigator", { clickThrough = true })
+            if showHandle then
+                noctalia.layer.hide("count")
+                noctalia.layer.configure("navigator", { clickThrough = true })
+            end
             noctalia.state.set("position", {})
         end
         return
     end
-    if shown and shown.suspended then
+    if showHandle and shown and shown.suspended then
         noctalia.layer.configure("navigator", { clickThrough = false })
     end
     local model = position(state)
     if not model then
         if shown then
             noctalia.state.set("position", {})
-            noctalia.layer.hide("count")
-            noctalia.layer.hide("navigator")
+            if showHandle then
+                noctalia.layer.hide("count")
+                noctalia.layer.hide("navigator")
+            end
             shown = nil
         end
         return
@@ -43,7 +48,8 @@ local function refresh()
         and sameApps(shown.apps, model.apps) then return end
 
     noctalia.state.set("position", model)
-    if not shown or shown.output ~= model.output then
+    -- Bar placements consume the same snapshot even when the layer is disabled.
+    if showHandle and (not shown or shown.output ~= model.output) then
         if shown then noctalia.layer.hide("count") end
         noctalia.layer.configure("navigator", { output = model.output })
         noctalia.layer.show("navigator")
@@ -53,6 +59,11 @@ end
 
 -- Noctalia replaces the layer definitions on settings changes but keeps the service running.
 function onConfigChanged()
+    showHandle = noctalia.getConfig("show_handle")
+    if not showHandle then
+        noctalia.layer.hide("count")
+        noctalia.layer.hide("navigator")
+    end
     shown = nil
     refresh()
 end

@@ -1,4 +1,6 @@
 {
+  "settings.show_handle": "Show bottom handle",
+  "settings.show_bar_icon": "Show focused application icon",
   "settings.show_icons": "Show application icons on hover",
   "settings.marker_style": "Position marker",
   "settings.auto": "Dots, then track above 10 columns",

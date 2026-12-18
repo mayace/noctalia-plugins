@@ -1,7 +1,6 @@
-local deck = "/opt/umbriel-deck/bin/umbriel"
-local cli = noctalia.commandExists(deck) and deck or "umbriel"
+local navigation = require("./navigation.luau")
 local output = layer.outputName()
-local model, hovered, pending = nil, false, nil
+local model, hovered = nil, false
 
 -- Keep a fixed input footprint. Large strips use a proportional thumb instead of shrinking the dots.
 local function render()
@@ -39,55 +38,22 @@ function onHandleHover(state)
         noctalia.layer.configure("count", { output = output })
         noctalia.layer.show("count")
     else
-        pending = nil
+        navigation.cancel()
         noctalia.layer.hide("count")
     end
     render()
 end
 
+-- Dismiss the hover label before the compositor opens its selector.
 function openSelector()
     if not model then return end
-    pending = nil
     noctalia.layer.hide("count")
-    noctalia.runAsync({ cli, "msg", "overview-open", model.mode })
+    navigation.open()
 end
 
--- IPC snapshots are paced. Wait for each confirmed step before looking up another neighbor.
-local function advance(goal)
-    if goal == model.current then return end
-    local direction = goal < model.current and -1 or 1
-    local id = model.next
-    if direction < 0 then id = model.previous end
-    if id and noctalia.runAsync({ cli, "msg", "window-focus", id }) then
-        pending = { goal = goal, expected = model.current + direction, expires = noctalia.nowMs() + 500 }
-    end
-end
-
--- Custom Noctalia delivers unhandled wheel steps. Older hosts still offer hover and click.
-function onScroll(axis, steps)
-    if not model or axis ~= "vertical" or steps == 0 then return end
-    if pending and noctalia.nowMs() > pending.expires then pending = nil end
-    local goal = math.clamp((pending and pending.goal or model.current) + steps, 1, model.count)
-    if pending then pending.goal = goal else advance(goal) end
-end
-
-local function show(value)
-    local previous = model
-    model = value and value.output == output and value.current and value or nil
+onScroll = navigation.scroll
+navigation.watch(output, function(value)
+    model = value
     if not model then hovered = false end
-    local request = pending
-    pending = nil
-    if request and model and previous.workspace == model.workspace and previous.mode == model.mode
-        and previous.count == model.count and noctalia.nowMs() <= request.expires then
-        if model.current == request.expected then
-            advance(request.goal)
-        elseif model.current == previous.current and previous.next == model.next and previous.previous == model.previous then
-            -- An icon-only refresh does not acknowledge or cancel a wheel step.
-            pending = request
-        end
-    end
     render()
-end
-
-noctalia.state.watch("position", show)
-show(noctalia.state.get("position"))
+end)

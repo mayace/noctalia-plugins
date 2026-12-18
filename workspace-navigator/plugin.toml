@@ -1,9 +1,15 @@
 id = "cesar/workspace-navigator"
 name = "Workspace Navigator"
 author = "cesar"
-version = "0.2.0"
+version = "0.3.0"
 plugin_api = 54
-description = "Follow and navigate Umbriel Deck tiles and Scrolling columns in the bottom workspace gap."
+description = "Navigate Umbriel Deck tiles and Scrolling columns from the bottom gap or a Noctalia bar."
+
+[[setting]]
+key = "show_handle"
+type = "bool"
+label_key = "settings.show_handle"
+default = true
 
 [[setting]]
 key = "show_icons"
@@ -31,6 +37,16 @@ options = [
     { value = "secondary", label_key = "settings.secondary" },
     { value = "tertiary", label_key = "settings.tertiary" },
 ]
+
+[[widget]]
+id = "position"
+entry = "bar.luau"
+
+  [[widget.setting]]
+  key = "show_bar_icon"
+  type = "bool"
+  label_key = "settings.show_bar_icon"
+  default = true
 
 [[service]]
 id = "watcher"

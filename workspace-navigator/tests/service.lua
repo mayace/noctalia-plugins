@@ -1,9 +1,10 @@
 -- Run from the repository root: lua workspace-navigator/tests/service.lua
 local update, model, output, passive, visible
-local publications = 0
+local publications, showHandle = 0, true
 local env = setmetatable({
     require = function(path) return dofile("workspace-navigator/" .. path) end,
     noctalia = {
+        getConfig = function(key) assert(key == "show_handle"); return showHandle end,
         compositor = {
             name = function() return "umbriel" end,
             subscribe = function(_, callback) update = callback end,
@@ -51,6 +52,17 @@ update("overview", { open = false })
 assert(not visible)
 snapshots("DP-2")
 assert(visible and output == "DP-2")
+showHandle = false
+env.onConfigChanged()
+assert(not visible and model.current == 2)
+update("overview", { open = true })
+assert(not visible and not model.current)
+update("overview", { open = false })
+snapshots("DP-1")
+assert(not visible and model.output == "DP-1" and model.current == 2)
+showHandle = true
+env.onConfigChanged()
+assert(visible and output == "DP-1")
 update("windows", {})
 assert(not visible)
 print("service: ok")
