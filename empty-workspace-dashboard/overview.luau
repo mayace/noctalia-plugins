@@ -3,9 +3,9 @@ local usage = require("./usage.luau")
 local overview = {}
 local GAP, CAPTION, SIDEBAR = 12, 66, 192
 local modes = {
-    capsules = { label = "Capsules", next = "hierarchical" },
-    hierarchical = { label = "Hierarchical", next = "sidebar" },
-    sidebar = { label = "Sidebar", next = "capsules" },
+    capsules = { label = "Capsules", glyph = "layout-distribute-horizontal", next = "hierarchical" },
+    hierarchical = { label = "Hierarchical", glyph = "hierarchy", next = "sidebar" },
+    sidebar = { label = "Sidebar", glyph = "layout-sidebar", next = "capsules" },
 }
 
 -- Use the saved in-panel choice until the plugin default changes.
@@ -30,12 +30,13 @@ local function switcher(v)
             end,
         })
     end
-    local tabs = { tab("Windows", false), tab("Apps", true) }
+    local actions = {}
     if v.windowMatches and #v.windowFilters > 1 then
         local mode = modes[navigationMode(v)]
-        table.insert(tabs, ui.button({
-            key = "overview:navigation", text = mode.label, controlSize = "sm", variant = "outline",
-            tooltip = "Navigation · Switch to " .. modes[mode.next].label,
+        table.insert(actions, ui.button({
+            key = "overview:navigation", glyph = mode.glyph, controlSize = "sm", variant = "ghost",
+            width = launchpad.tabHeight, height = launchpad.tabHeight,
+            tooltip = mode.label .. " · Switch to " .. modes[mode.next].label,
             onClick = function()
                 v.refocus()
                 noctalia.state.set("overviewPreference", { key = "overview_navigation", value = mode.next })
@@ -43,16 +44,25 @@ local function switcher(v)
         }))
     end
     local icons = v.profile.overviewIconsOnly
-    table.insert(tabs, ui.button({
-        key = "overview:icons-only", text = "Icons only", controlSize = "sm",
-        variant = icons and "primary" or "outline",
+    table.insert(actions, ui.button({
+        key = "overview:icons-only", glyph = icons and "list-details" or "layout-grid", controlSize = "sm",
+        width = launchpad.tabHeight, height = launchpad.tabHeight,
+        variant = icons and "primary" or "ghost",
         tooltip = icons and "Show window titles and app names" or "Hide window titles and app names",
         onClick = function()
             v.refocus()
             noctalia.state.set("setOverviewIconsOnly", not icons)
         end,
     }))
-    return ui.row({ height = launchpad.tabHeight, gap = 6, justify = "center", align = "center" }, tabs)
+    -- Equal side widths keep the tabs centered even when navigation is hidden.
+    local side = 2 * launchpad.tabHeight + 6
+    return ui.row({ height = launchpad.tabHeight, align = "center" }, {
+        ui.spacer({ width = side, flexGrow = 0 }),
+        ui.row({ flexGrow = 1, gap = 6, justify = "center", align = "center" }, {
+            tab("Windows", false), tab("Apps", true),
+        }),
+        ui.row({ width = side, gap = 6, justify = "end", align = "center" }, actions),
+    })
 end
 
 -- Change the window scope without resetting the shared query.
