@@ -1,0 +1,35 @@
+id = "cesar/workspace-navigator"
+name = "Workspace Navigator"
+author = "cesar"
+version = "0.1.0"
+plugin_api = 54
+description = "Follow and navigate Umbriel Deck tiles and Scrolling columns in the bottom workspace gap."
+
+[[service]]
+id = "watcher"
+entry = "service.luau"
+
+[[layer]]
+id = "navigator"
+entry = "navigator.luau"
+layer = "bottom"
+anchors = ["bottom"]
+width = 112
+height = 8
+exclusive_zone = 0
+keyboard = "none"
+output = "focused"
+
+# A bottom-layer popup would be occluded by the window above the gap.
+[[layer]]
+id = "count"
+entry = "count.luau"
+layer = "top"
+anchors = ["bottom"]
+margins = { bottom = 12 }
+width = 80
+height = 24
+exclusive_zone = 0
+keyboard = "none"
+click_through = true
+output = "focused"
