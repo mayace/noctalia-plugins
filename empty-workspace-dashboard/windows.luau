@@ -94,6 +94,11 @@ end
 
 local draggingId
 
+-- Hierarchical navigation exposes all drop destinations during a drag.
+function windows.dragging()
+    return draggingId ~= nil
+end
+
 -- Only change the header so the source stays mounted and retains pointer capture.
 local function onWindowDragStart(id)
     if not canDrag(v.openWindows[1]) then return end

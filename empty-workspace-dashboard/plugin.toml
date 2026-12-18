@@ -167,6 +167,18 @@ default = true
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
+key = "overview_navigation"
+type = "select"
+label_key = "settings.overview_navigation"
+default = "capsules"
+options = [
+    { value = "capsules", label_key = "settings.navigation_capsules" },
+    { value = "hierarchical", label_key = "settings.navigation_hierarchical" },
+    { value = "sidebar", label_key = "settings.navigation_sidebar" },
+]
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
 key = "window_style"
 type = "select"
 label_key = "settings.window_style"

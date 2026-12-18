@@ -1,6 +1,19 @@
 local launchpad = require("./launchpad.luau")
+local usage = require("./usage.luau")
 local overview = {}
-local GAP, CAPTION = 12, 66
+local GAP, CAPTION, SIDEBAR = 12, 66, 192
+local modes = {
+    capsules = { label = "Capsules", next = "hierarchical" },
+    hierarchical = { label = "Hierarchical", next = "sidebar" },
+    sidebar = { label = "Sidebar", next = "capsules" },
+}
+
+-- Use the saved in-panel choice until the plugin default changes.
+local function navigationMode(v)
+    local default = noctalia.getConfig("overview_navigation") or "capsules"
+    local mode = usage.preference(v.profile, "overview_navigation", default)
+    return modes[mode] and mode or "capsules"
+end
 
 -- Switch content without replacing the workspace query or the app selection.
 local function switcher(v)
@@ -17,9 +30,19 @@ local function switcher(v)
             end,
         })
     end
-    return ui.row({ gap = 6, justify = "center", align = "center" }, {
-        tab("Windows", false), tab("Apps", true),
-    })
+    local tabs = { tab("Windows", false), tab("Apps", true) }
+    if v.windowMatches and #v.windowFilters > 1 then
+        local mode = modes[navigationMode(v)]
+        table.insert(tabs, ui.button({
+            key = "overview:navigation", text = mode.label, controlSize = "sm", variant = "outline",
+            tooltip = "Navigation · Switch to " .. modes[mode.next].label,
+            onClick = function()
+                v.refocus()
+                noctalia.state.set("overviewPreference", { key = "overview_navigation", value = mode.next })
+            end,
+        }))
+    end
+    return ui.row({ gap = 6, justify = "center", align = "center" }, tabs)
 end
 
 -- Change the window scope without resetting the shared query.
@@ -44,7 +67,7 @@ local function scopeButton(v, windows, filter, sticker, counts)
     end
     local color = active and "on_primary" or (sticker and "#FFFFFF" or "on_surface")
     if space and filter.count == 0 and not active then color = "on_surface/0.55" end
-    local size = math.min(132, 22 + 9 * #label)
+    local size = math.min(112, 22 + 9 * #label)
     local children = { ui.label({ text = label, fontSize = 13, fontWeight = "bold",
         maxLines = 1, maxWidth = size - 12, color = color }) }
     if counts and (not space or filter.count > 0) then
@@ -64,12 +87,17 @@ local function scopeButton(v, windows, filter, sticker, counts)
     return space and windows.workspaceTarget(space, button, size) or button, size
 end
 
--- Pack whole capsules first. Only a monitor wider than the strip needs internal
--- rows; those rows scroll with the strip rather than nesting scroll targets.
+-- Pack groups into the top strip or left rail. Oversized groups wrap internally
+-- so there is only one scroll target, including while dragging a window.
 local function navigation(v, windows, width, stickers)
-    if #v.windowFilters < 2 then return nil, 0 end
+    if #v.windowFilters < 2 then return nil, 0, 0 end
+    local mode = navigationMode(v)
+    local sidebar = mode == "sidebar"
+    local hierarchical = mode == "hierarchical"
+    local dragging = windows.dragging()
+    local groups = usage.navigationGroups(v.windowFilters, v.controls.overviewScope, mode, dragging)
     local counts = noctalia.getConfig("show_window_counts")
-    local available = width - 8
+    local available = (sidebar and SIDEBAR or width) - 8
     local rows, capsules, used, rowHeight = {}, {}, 0, 0
     local lines, buttons, lineWidth, widest = {}, {}, 0, 0
     -- Leave the scrollbar inset free even when a capsule fills the row.
@@ -84,29 +112,38 @@ local function navigation(v, windows, width, stickers)
     end
     local function finishCapsule()
         finishLine()
-        local size, height = widest + 12, 36 * #lines + 4
-        if used + size > available then finishRow() end
+        local size, height = sidebar and available or widest + 12, 36 * #lines + 4
+        if used > 0 and (used + size > available or (hierarchical and not dragging)) then finishRow() end
         table.insert(capsules, ui.column({ width = size, height = height, gap = 4, paddingH = 6,
             paddingV = 4, radius = 14, fill = "surface/0.90", border = "on_surface/0.16", borderWidth = 1 }, lines))
         used += size + 8
         rowHeight = math.max(rowHeight, height)
         lines, widest = {}, 0
     end
-    local previous
-    for _, filter in ipairs(v.windowFilters) do
-        local output = filter.output or (filter.space and filter.space.output)
-        if #buttons > 0 and output ~= previous then finishCapsule() end
-        local button, size = scopeButton(v, windows, filter, stickers and stickers[filter.output], counts)
-        if lineWidth + size > available - 12 then finishLine() end
-        table.insert(buttons, button)
-        lineWidth += size + 4
-        previous = output
+    for _, group in ipairs(groups) do
+        for index, filter in ipairs(group) do
+            local button, size = scopeButton(v, windows, filter, stickers and stickers[filter.output], counts)
+            local belowMonitor = sidebar and index == 2 and group[1].output
+            if belowMonitor or lineWidth + size > available - 12 then finishLine() end
+            table.insert(buttons, button)
+            lineWidth += size + 4
+        end
+        finishCapsule()
     end
-    finishCapsule()
     local single = #rows == 0 and rowHeight == 40
     finishRow()
-    if single then return rows[1], 40 end
-    return ui.scroll({ key = "overview-scopes", height = 84, gap = 4 }, rows), 84
+    if sidebar then
+        return ui.scroll({ key = "overview-sidebar", width = SIDEBAR, gap = 6 }, rows), 0, SIDEBAR + GAP
+    end
+    -- Keep the grid stationary when a drag replaces the two tiers with capsules.
+    if hierarchical and not dragging and #groups == 1 then
+        table.insert(rows, ui.row({ height = 40, align = "center", justify = "center" }, {
+            ui.label({ text = "Select a monitor to see its workspaces", color = "on_surface_variant" }),
+        }))
+    elseif single and not hierarchical then
+        return rows[1], 40, 0
+    end
+    return ui.scroll({ key = "overview-scopes:" .. mode, height = 84, gap = 4 }, rows), 84, 0
 end
 
 -- Replace the tabs temporarily, leaving the selected card and search visible.
@@ -215,9 +252,9 @@ end
 local function grid(v, windows, width)
     local cards = v.windowMatches
     local stickers = windows.outputStickers()
-    local filters, filterHeight = navigation(v, windows, width, stickers)
-    local reserved = filters and (filterHeight + 8) or 0
-    local columns, tileWidth, imageHeight = gridSize(#cards, width, v.dashboardHeight - 292 - reserved)
+    local filters, filterHeight, rail = navigation(v, windows, width, stickers)
+    local reserved = filterHeight > 0 and (filterHeight + 8) or 0
+    local columns, tileWidth, imageHeight = gridSize(#cards, width - rail, v.dashboardHeight - 292 - reserved)
     local rows, cells = {}, {}
     for index, card in ipairs(cards) do
         table.insert(cells, tile(v, windows, card, tileWidth, imageHeight, index == v.windowIndex,
@@ -235,6 +272,7 @@ local function grid(v, windows, width)
     local results = ui.scroll({ key = "overview-windows", flexGrow = 1, gap = GAP,
         revealKey = selected and ("card:" .. selected.id) }, rows)
     if not filters then return results end
+    if rail > 0 then return ui.row({ flexGrow = 1, gap = GAP }, { filters, results }) end
     return ui.column({ flexGrow = 1, gap = 8 }, { filters, results })
 end
 

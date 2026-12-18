@@ -16,7 +16,7 @@ See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md
 | `compact.luau` | Compose Compact's header, search, result rows and hint. |
 | `dashboard_layout.luau` | Compose Dashboard's cards and footer; allocate space for pins, windows, rankings and the app grid. |
 | `launchpad.luau` | Compose the shared search header, app grid, dock and footer for Launchpad and Overview. |
-| `overview.luau` | Switch between Windows and Apps, size the grid by match count and render badges and the window action menu. `usage.overviewSelection` counts search results per monitor and workspace, then filters by stable ID and restores the selected window. No matches is distinct from the Apps fallback. |
+| `overview.luau` | Switch between Windows and Apps, size the grid by match count and render badges and the window action menu. `usage.overviewSelection` counts search results per monitor and workspace, then filters by stable ID and restores the selected window. `usage.navigationGroups` arranges the same filters for Capsules, Hierarchical and Sidebar. No matches is distinct from the Apps fallback. |
 | `dock.luau` | Page pins and running apps, handle dock clicks and inline menus, and delegate focus and window selection to `windows.luau`. |
 | `apps.luau`, `toolbar.luau` | Render shared tiles, sorting, scrollable results, the layout chooser and help labels. |
 | `windows.luau` | Render the Dashboard window section and own grouping, move/drag, close, hover and preview interactions. Overview delegates card input and action validation here. Moves recheck the destination against the latest window snapshot. `targets` lists active destinations when moves are supported. `spaces` supplies all Overview filters; only opt-in Umbriel drops use it for moves. |

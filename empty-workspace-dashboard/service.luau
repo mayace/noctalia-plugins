@@ -82,10 +82,12 @@ local function layoutDefault()
     return layout
 end
 
+-- Changing a configured default clears the corresponding in-panel override.
 local function preferenceDefaults()
     return {
         window_layout = layoutDefault(), window_style = noctalia.getConfig("window_style"),
         dashboard_style = noctalia.getConfig("dashboard_style"),
+        overview_navigation = noctalia.getConfig("overview_navigation") or "capsules",
     }
 end
 

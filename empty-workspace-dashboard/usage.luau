@@ -1,6 +1,7 @@
 local usage = {}
 
 local choices = {
+    overview_navigation = { capsules = true, hierarchical = true, sidebar = true },
     dashboard_style = { glass = true, outline = true, minimal = true, terminal = true },
     window_layout = { flat = true, workspace = true, columns = true, rows = true },
     window_style = { auto = true, icons = true, compact = true, details = true, preview = true },
@@ -253,6 +254,37 @@ function usage.overviewSelection(allGroups, filteredGroups, showApps, selectedId
         end
     end
     return cards, index, filters, active.key
+end
+
+-- Group the ordered filters without changing counts or stable scope IDs.
+-- During a drag, show every monitor's destinations even in hierarchical mode.
+function usage.navigationGroups(filters, scope, mode, dragging)
+    local groups = {}
+    if mode == "hierarchical" and not dragging then
+        local monitors, spaces, selected = {}, {}, nil
+        for _, filter in ipairs(filters) do
+            if not filter.space then table.insert(monitors, filter) end
+            if filter.key == scope then
+                selected = filter.output or (filter.space and filter.space.output)
+            end
+        end
+        for _, filter in ipairs(filters) do
+            if filter.space and (#monitors == 1 or filter.space.output == selected) then
+                table.insert(spaces, filter)
+            end
+        end
+        groups[1] = monitors
+        if #spaces > 0 then groups[2] = spaces end
+        return groups
+    end
+    local previous
+    for _, filter in ipairs(filters) do
+        local output = filter.output or (filter.space and filter.space.output)
+        if #groups == 0 or output ~= previous then table.insert(groups, {}) end
+        table.insert(groups[#groups], filter)
+        previous = output
+    end
+    return groups
 end
 
 function usage.groupingEnabled(profile, default, scope, id)
