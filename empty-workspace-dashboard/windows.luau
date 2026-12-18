@@ -391,6 +391,19 @@ local function windowDragSource(input, children)
     return ui.dragSource(input, children)
 end
 
+-- Use the row's 4 px gutter for the rear outline without shifting the icon or hit target.
+local function stackedGroup(card, content)
+    local offset = 3
+    local rear = ui.box({
+        width = card.width - 6, height = card.height, radius = card.radius,
+        border = "primary/0.65", borderWidth = 1,
+    })
+    local stack = ui.column({ width = card.width, height = card.height + offset, justify = "end", align = "center" }, { rear })
+    return ui.column({ width = card.width, height = card.height, gap = -(card.height + offset) }, {
+        stack, ui.row(card, content),
+    })
+end
+
 -- A focus-only picker lists individual windows without regrouping or destructive actions.
 -- Normal Dashboard sections omit focusOnly and retain their full controls.
 local function appendWindowCards(rows, group, columns, width, style, rowHeight, focusOnly)
@@ -434,7 +447,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
         end
         local sticker = stickers and stickers[output]
         local content = { sticker and stickerIcon(icon, sticker) or icon }
-        local tooltip, request
+        local tooltip, request, open
         local cardId = window.id
         if window.members then
             -- The same application can have separate close targets on several monitors.
@@ -443,7 +456,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
                 scope = group.scope, scopeId = group.scopeId, id = window.id, members = window.members,
                 prompt = "Close all " .. #window.members .. " " .. title .. " windows",
             }
-            local open = states[window.id]
+            open = states[window.id]
             local count = tostring(#window.members)
             tooltip = (open and "Collapse " or "Expand ") .. title .. " (" .. count .. ")"
             if sticker then tooltip ..= " · " .. output end
@@ -497,6 +510,12 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
             paddingH = style == "icons" and 0 or 10, justify = style == "icons" and "center" or nil,
             radius = v.dashboardStyle.radius or 10, border = "on_surface/0.15", borderWidth = 1,
         }
+        -- Highlight only the group toggle, leaving its expanded windows unchanged.
+        if window.members then
+            card.border = open and "primary" or "primary/0.65"
+            -- Mask the rear outline behind the collapsed card's contents.
+            card.fill = open and "primary/0.18" or "surface/0.95"
+        end
         local body
         if not focusOnly and v.interactive() and window.movable and not window.members and group.targets and group.targets[1] then
             input.tooltip ..= " · Right-click to move"
@@ -518,7 +537,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
             end
         else
             for key, value in pairs(input) do card[key] = value end
-            body = ui.row(card, content)
+            body = window.members and not open and stackedGroup(card, content) or ui.row(card, content)
         end
         if canHover then body = withCloseButton(body, cardId, bodyWidth, input.height, request) end
         if grip then
@@ -540,6 +559,8 @@ end
 
 -- Leave room for scroll container padding even when only one row is visible.
 local WINDOW_SCROLL_INSET = 8
+-- Reserve space even when the scrollbar is hidden so cards don't shift as results change.
+local SCROLLBAR_GUTTER = 16
 
 -- The dock chooser uses the same opt-in snapshots and fallback icons as Dashboard.
 -- Limit its footprint to two rows so the launcher stays usable above it.
@@ -554,11 +575,12 @@ function windows.picker(cards, width)
     return ui.scroll({ key = "dock-windows", height = height }, rows)
 end
 
+-- Each monitor has its own scrollbar inside the full column width.
 local function outputColumns(width, style, rowHeight, gridHeight)
     local columns, longest = {}, 0
     for _, group in ipairs(v.openWindows) do
         local rows = {}
-        appendWindowCards(rows, group, 1, width, style, rowHeight)
+        appendWindowCards(rows, group, 1, width - SCROLLBAR_GUTTER, style, rowHeight)
         longest = math.max(longest, #rows)
         table.insert(columns, ui.column({ key = group.label, width = width }, {
             groupHeader(group),
@@ -653,11 +675,12 @@ local function windowGrid(layout, minimum, budget)
         local message = #v.allWindows > 0 and styles.noMatches() or ui.label({ text = "No open windows", color = "on_surface_variant" })
         return ui.column({ key = "empty-windows", height = windowGridHeight }, { message })
     end
-    local columns = math.floor(available / 250)
-    if layout == "columns" and #v.openWindows <= columns then
+    if layout == "columns" and #v.openWindows <= math.floor(available / 250) then
         return outputColumns(math.floor(available / #v.openWindows) - 6, style, rowHeight, gridHeight)
     end
-    local width = style == "icons" and available - 6 or math.floor(available / columns) - 6
+    local gridWidth = available - SCROLLBAR_GUTTER
+    local columns = math.max(1, math.floor(gridWidth / 250))
+    local width = style == "icons" and gridWidth - 6 or math.floor(gridWidth / columns) - 6
     local headings, cardRows = {}, 0
     for _, group in ipairs(v.openWindows) do
         if group.label then
