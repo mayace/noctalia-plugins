@@ -557,8 +557,9 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
     end
 end
 
--- Leave room for scroll container padding even when only one row is visible.
-local WINDOW_SCROLL_INSET = 8
+-- Keep the dock picker compact while allowing full Dashboard rows to fit without scrolling.
+local DOCK_SCROLL_INSET = 8
+local WINDOW_SCROLL_INSET = 16
 -- Reserve space even when the scrollbar is hidden so cards don't shift as results change.
 local SCROLLBAR_GUTTER = 16
 
@@ -569,9 +570,9 @@ function windows.picker(cards, width)
     local rowHeight = preview and 84 or 58
     local columns = math.min(#cards, math.max(1, math.floor(width / 340)))
     local rows = {}
-    appendWindowCards(rows, { cards = cards }, columns, math.floor((width - WINDOW_SCROLL_INSET) / columns) - 6,
+    appendWindowCards(rows, { cards = cards }, columns, math.floor((width - DOCK_SCROLL_INSET) / columns) - 6,
         preview and "preview" or "details", rowHeight, true)
-    local height = math.min(2, #rows) * rowHeight + WINDOW_SCROLL_INSET
+    local height = math.min(2, #rows) * rowHeight + DOCK_SCROLL_INSET
     return ui.scroll({ key = "dock-windows", height = height }, rows)
 end
 
