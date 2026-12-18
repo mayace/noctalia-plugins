@@ -16,10 +16,10 @@ See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md
 | `compact.luau` | Compose Compact's header, search, result rows and hint. |
 | `dashboard_layout.luau` | Compose Dashboard's cards and footer; allocate space for pins, windows, rankings and the app grid. |
 | `launchpad.luau` | Compose the shared search header, app grid, dock and footer for Launchpad and Overview. |
-| `overview.luau` | Switch between Windows and Apps and render the scrollable window grid. `usage.overviewSelection` distinguishes the Apps fallback from an empty window search. |
+| `overview.luau` | Switch between Windows and Apps, size the grid by match count and render badges and the window action menu. `usage.overviewSelection` distinguishes the Apps fallback from an empty window search. |
 | `dock.luau` | Page pins and running apps, handle dock clicks and inline menus, and delegate focus and window selection to `windows.luau`. |
 | `apps.luau`, `toolbar.luau` | Render shared tiles, sorting, scrollable results, the layout chooser and help labels. |
-| `windows.luau` | Render the window section and own grouping expansion, move/drag, close, hover and preview interactions. |
+| `windows.luau` | Render the Dashboard window section and own grouping, move/drag, close, hover and preview interactions. Overview delegates card input and action validation here. Moves recheck the destination against the latest window snapshot. |
 | `styles.luau` | Provide style definitions, headings, separators and section frames. |
 | `apps.py`, `previews.py` | Discover and launch desktop entries via GIO, including explicit new-window actions; capture and clean up optional window snapshots. |
 | `patches/noctalia-button-middle-click.patch` | Optional host change. Only set the button callback when `noctalia.layer.supportsButtonMiddleClick` is present. |

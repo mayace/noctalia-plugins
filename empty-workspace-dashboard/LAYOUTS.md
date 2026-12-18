@@ -48,7 +48,7 @@ The Windows 11-inspired layout filters sections in place. Hidden or unavailable 
         [ Pins • (2) | Running • • ]
 ```
 
-The macOS-inspired grid uses large labeled icons and centered search. Usage rankings are sort choices rather than separate cards. Search filters only the grid. The dock merges visible pins with running apps across monitors, pages long lists and disappears with the launcher. Click a running icon to switch windows, or choose from its individual windows when a count appears. Right-click for New Window, pinning and window selection. Middle-click requests a new window on supported builds. Grid tiles still launch apps normally. Use Dashboard for moving or closing windows. Launchpad shares Dashboard’s sort order, maximize setting and style, but not its icon-only option.
+The macOS-inspired grid uses large labeled icons and centered search. Usage rankings are sort choices rather than separate cards. Search filters only the grid. The dock merges visible pins with running apps across monitors, pages long lists and disappears with the launcher. Click a running icon to switch windows, or choose from its individual windows when a count appears. Right-click for New Window, pinning and window selection. Middle-click requests a new window on supported builds. Grid tiles still launch apps normally. Use Overview or Dashboard for moving or closing windows. Launchpad shares Dashboard’s sort order, maximize setting and style, but not its icon-only option.
 
 ## Overview — windows first
 
@@ -60,7 +60,7 @@ The macOS-inspired grid uses large labeled icons and centered search. Usage rank
            [ Pins • (2) | Running • ]
 ```
 
-This GNOME Activities-inspired layout shows individual windows across workspaces and monitors. Each card has a title, location and optional preview, with an app icon as fallback. Clicking or pressing Enter focuses a window. Apps reuses Launchpad’s grid. Both views share a query and dock. When no windows exist or window display is disabled, Apps becomes the fallback. A query with no matching windows leaves Windows active.
+This GNOME Activities-inspired layout shows individual windows across workspaces and monitors. The grid adapts to the match count and usable space. Cards show a title, app and workspace, with monitor badges on multi-output setups. Optional previews fall back to app icons. Click or press Enter to focus, hover for the close button, or right-click to replace the tabs with actions for the selected window. Supported destinations include the current empty workspace and other monitors’ active workspaces. Apps reuses Launchpad’s grid. Both views share a query and dock. When no windows exist or window display is disabled, Apps becomes the fallback. A query with no matching windows leaves Windows active.
 
 ## Styles and window options
 

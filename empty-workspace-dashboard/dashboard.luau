@@ -237,7 +237,7 @@ local function searchInput()
         key = "search-" .. searchId, value = query, focus = focusSearch, flexGrow = layout ~= "compact" and 1 or nil,
         placeholder = (layout == "dashboard" or layout == "overview") and "Search applications and windows…" or "Search applications…",
         onChange = function(text)
-            controls.dockGroup, controls.windowId = nil, nil
+            controls.dockGroup, controls.windowId, controls.windowMenu = nil, nil, nil
             query = text
             filter()
             render()
@@ -308,6 +308,11 @@ render = function()
             local card = windowMatches[windowIndex]
             controls.windowId = card and card.id
         end
+    end
+    -- Never keep a window menu across focus loss, a different selection or a view change.
+    if not windowMatches or controls.windowMenu ~= controls.windowId or passive or controls.dockGroup
+        or controls.choosingLayout or controls.confirming then
+        controls.windowMenu = nil
     end
     local current = view()
     windows.begin(current)
@@ -475,7 +480,7 @@ local function watchPersistentViews()
             filter()
         end
         if inactive or workspace ~= id then
-            hoveredPin, controls.dockGroup = nil, nil
+            hoveredPin, controls.dockGroup, controls.windowMenu = nil, nil, nil
             windows.reset(workspace ~= id)
         end
         workspace, passive, visible = id, inactive, id ~= nil

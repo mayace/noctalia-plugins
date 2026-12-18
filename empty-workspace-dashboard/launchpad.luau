@@ -38,7 +38,11 @@ function launchpad.panel(v, windows, switcher, windowGrid)
     end
     if strip then table.insert(content, strip) end
     local hint = "↑ ↓ Select   ·   Enter Open   ·   Ctrl+Shift+P Pin   ·   Esc Clear"
-    if v.windowMatches then hint = "↑ ↓ Select   ·   Enter Focus window   ·   Esc Clear" end
+    if v.controls.windowMenu then
+        hint = "Choose an action   ·   Esc Cancel"
+    elseif v.windowMatches then
+        hint = "↑ ↓ Select   ·   Enter Focus   ·   Right-click Actions   ·   Esc Clear"
+    end
     if v.controls.dockGroup then
         hint = "Right-click the icon or choose Cancel to close"
     end

@@ -68,4 +68,17 @@ step("layers")
 assert(not next(state.persistentViews) and state.passiveOutputs.A == 3)
 assert(commands[1].action == "hide" and commands[2].props.interactiveOutput == "all")
 assert(commands[#commands].action == "show" and commands[#commands].id == "dashboard")
+-- Overview always has individual cards, regardless of Dashboard's grouping.
+-- Switching to the dock-only layout must drop the available move commands.
+settings.show_windows, settings.window_layout = true, "workspace"
+a.index, b.index = 1, 2
+snapshot.windows = { { id = "editor", workspace = a.id, title = "Editor" } }
+state.profile.layout = "overview"
+step("windows")
+local group = state.openWindows[1]
+assert(group.cards[1].movable and group.cards[1].id == "editor")
+assert(#group.targets == 2 and group.targets[1].workspace == b.id and group.targets[1].focused)
+state.profile.layout = "launchpad"
+step("windows")
+assert(state.openWindows[1].targets == nil)
 print("Persistence tests passed")

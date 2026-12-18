@@ -108,14 +108,14 @@ syncDefaults()
 local movesEnabled = compositor.checkMoves == nil
 
 -- Share the current window groups and available Flat view destinations.
--- Launchpad and Overview use all windows; only Dashboard needs groups and move targets.
+-- Overview and Dashboard's flat view can move individual windows. The dock stays focus-only.
 local function publishWindows()
     local enabled = noctalia.getConfig("show_windows") and profile.layout ~= "compact"
     local cards = enabled and windows and workspaces
         and usage.windowCards(windows, workspaces, identities) or {}
     local layout = profile.layout == "dashboard" and usage.preference(profile, "window_layout", layoutDefault()) or "flat"
     local groups = usage.windowGroups(cards, layout)
-    if profile.layout == "dashboard" and layout == "flat" and groups[1] and movesEnabled then
+    if (profile.layout == "dashboard" or profile.layout == "overview") and layout == "flat" and groups[1] and movesEnabled then
         groups[1].targets = usage.moveTargets(workspaces)
     end
     noctalia.state.set("openWindows", groups)

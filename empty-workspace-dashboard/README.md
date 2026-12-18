@@ -74,7 +74,11 @@ Switch to an empty workspace. Click the **grid button** in the header and choose
 - **Launchpad** shows large, labeled app icons under a centered search field. Scroll the grid or type to filter it. Click a grid tile to launch the app, even if it’s already running. Hover over a tile to pin or unpin it.
 - **Overview** starts on **Windows**, with one card per open window across workspaces and monitors. Search by app name or window title and click a card or press **Enter** to focus it. Choose **Apps** to launch an app instead. Switching views keeps your search. If Windows has no matches, Enter does nothing; Overview only falls back to Apps automatically when there are no windows or window display is disabled.
 
-Overview uses icons by default. Choose **Preview** under **Default open window style** or use Dashboard’s photo button for optional snapshots. The same capture limits and privacy rules apply. For grouping, moving or closing windows, use Dashboard.
+**Overview window cards** resize as the number of matches changes. Each shows the window title, an app badge and its workspace when known. With multiple monitors, a colored badge identifies the output. Overview uses icons by default. Choose **Preview** under **Default open window style** or use Dashboard’s photo button for snapshots. The same capture limits and privacy rules apply.
+
+- Hover over a card and click **×** to request a normal close. The app can still ask you to save.
+- Right-click a card for **Focus**, **Close window** and **Cancel**. The menu temporarily replaces the Windows/Apps tabs. Right-click the same card again or press **Esc** (with shortcut support) to dismiss it without clearing your search.
+- On Niri or a compatible Umbriel build, eligible cards also offer **Move here** and **Move to** another monitor’s active workspace. The current workspace is omitted. Moving a window here hides Overview because the workspace is no longer empty. Grouping and drag-and-drop remain in Dashboard.
 
 The **Launchpad and Overview dock** keeps pins in their saved order and shows other running apps after a divider. Search filters the grid, not the dock. Use the arrows to page through long lists.
 

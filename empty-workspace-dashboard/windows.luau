@@ -248,6 +248,7 @@ local function groupHeader(group)
     })
 end
 
+-- Dashboard and Overview use the same connector abbreviations and colors.
 local function outputStickers()
     local names = {}
     for name in pairs(v.areas) do table.insert(names, name) end
@@ -262,6 +263,8 @@ local function outputStickers()
     end
     return stickers
 end
+
+windows.outputStickers = outputStickers
 
 local function stickerIcon(icon, sticker)
     -- Draw the pill last, overlapping only the icon's upper-right corner.
@@ -283,7 +286,8 @@ local function onWindowHover(state, key)
     local id = close and key:sub(7) or key
     if state == "true" then
         if not v.interactive() or draggingId or (hoverId == id and overClose == close) then return end
-        if hoverId ~= id then hoverDeadline = hoverEnabled and (noctalia.nowMs() + 300) or nil end
+        -- Overview already has large tiles and only needs hover for the close corner.
+        if hoverId ~= id then hoverDeadline = v.dashboard and hoverEnabled and (noctalia.nowMs() + 300) or nil end
         hoverId, overClose = id, close
     elseif hoverId == id and overClose == close then
         hoverId, hoverDeadline, overClose = nil, nil, nil
@@ -327,6 +331,43 @@ local function withCloseButton(body, id, width, height, request)
         }, { ui.glyph({ name = "x", size = 16, color = overClose and "error" or "on_surface" }) }))
     end
     return ui.column({ key = "card:" .. id, width = width, height = height, gap = -height, align = "end" }, children)
+end
+
+-- Overlay one focusable button because layout containers don't receive right-clicks.
+-- Keep the close corner outside that button, as in Dashboard's non-drag cards.
+function windows.overviewCard(card, visual, width, height, tooltip)
+    local id = card.id
+    if not v.interactive() then return visual end
+    if hoverId == id then hoverCard = card end
+    local body = ui.column({ width = width, height = height, gap = -height }, {
+        visual,
+        ui.button({
+            key = id, width = width, height = height, variant = "ghost", onHover = "onWindowHover",
+            tooltip = tooltip .. " · Right-click for actions",
+            onClick = function() windows.focus(id) end,
+            onRightClick = function()
+                if not v.interactive() or not v.windowMatches then return end
+                v.controls.dockGroup = nil
+                v.controls.windowId = id
+                if v.controls.windowMenu == id then v.controls.windowMenu = nil else v.controls.windowMenu = id end
+                v.render()
+            end,
+        }),
+    })
+    return withCloseButton(body, id, width, height)
+end
+
+-- Recheck the current selection before accepting callbacks from a previous render.
+-- A move also resolves its destination against the latest compositor snapshot.
+function windows.overviewAction(id, action, workspace)
+    local selected = v.windowMatches and v.windowMatches[v.windowIndex]
+    if not v.interactive() or not selected or selected.id ~= id or v.controls.windowMenu ~= id then return end
+    v.controls.windowMenu = nil
+    v.refocus()
+    if action == "move" then moveWindow(id, workspace)
+    elseif action == "close" then closeWindow(id)
+    elseif action == "focus" then windows.focus(id) end
+    v.render()
 end
 
 local hoverSizes = {
@@ -719,7 +760,7 @@ end
 function windows.finish()
     -- Revalidate against the rendered cards after filtering, grouping or entering Help.
     if not hoverCard then hoverId, hoverDeadline, overClose = nil, nil, nil end
-    local showHover = hoverEnabled and hoverCard and not hoverCard.members and not hoverDeadline
+    local showHover = v.dashboard and hoverEnabled and hoverCard and not hoverCard.members and not hoverDeadline
     if showHover and windowStyle() ~= "preview" then previewIds = { hoverId } end
     -- Only request snapshots for individual cards, never for collapsed groups or Help.
     local signature = table.concat(previewIds, "\n")
@@ -747,6 +788,11 @@ windows.onWindowDragEnd = onWindowDragEnd
 
 -- Escape dismisses the active inline window chooser before closing the dashboard.
 function windows.cancelChooser()
+    if v.controls.windowMenu then
+        v.controls.windowMenu = nil
+        v.refocus()
+        return true
+    end
     if pendingClose then
         pendingClose = nil
         return true
