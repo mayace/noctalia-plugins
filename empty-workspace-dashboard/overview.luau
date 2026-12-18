@@ -142,7 +142,8 @@ local function navigation(v, windows, width, stickers, mode)
     elseif single and not hierarchical then
         return rows[1], 40, 0
     end
-    return ui.scroll({ key = "overview-scopes:" .. mode, height = 84, gap = 4 }, rows), 84, 0
+    -- Reserve 20 extra pixels for the scrollable strip, on top of the grid's 16 px buffer.
+    return ui.scroll({ key = "overview-scopes:" .. mode, height = 84, gap = 4 }, rows), 84 + 20, 0
 end
 
 -- Replace the tabs temporarily, leaving the selected card and search visible.
@@ -187,6 +188,8 @@ end
 -- A positive target fits whole rows before scrolling. Zero keeps adaptive sizing.
 -- Sparse results can use fewer rows and larger previews, up to the same target.
 local function gridSize(count, width, height, target)
+    -- Leave room for scaling and rounding so a full grid doesn't scroll by a few pixels.
+    height = height - 16
     local available = width - 8 + GAP -- scroll inset and trailing gap
     local limit = math.min(count, math.max(1, math.floor(available / (236 + GAP))))
     local first, minimum = 1, 80
