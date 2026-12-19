@@ -28,8 +28,8 @@ local matches = {}
 local windowMatches, windowIndex, windowFilters
 local query = ""
 local selected = 1
-local searchKey = outputName and noctalia.getConfig("visibility") ~= "focused" and ("search:" .. outputName)
-local savedQuery, savedSelection = "", 1
+local sessionKey = outputName and ("search:" .. outputName)
+local saved = {}
 local searchId = 0
 local failure
 local launching = false
@@ -212,7 +212,7 @@ local function appIcon(app, color, size)
     if app and app[cache] == nil then
         -- Leave CPU budget for catalog updates and asynchronous preview renders.
         if lookups < 4 then
-            lookups += 1
+            lookups = lookups + 1
             app[cache] = noctalia.appIconPath(app.icon, large and 64 or 28) or false
         else
             pendingIcons = true
@@ -226,7 +226,7 @@ end
 local function scrolled(offset, maximum)
     if resultLimit < #matches and tonumber(maximum) - tonumber(offset) < 60 then
         local batch = layout == "compact" and BATCH_SIZE or gridColumns(profile.appIconsOnly) * 2
-        resultLimit += batch
+        resultLimit = resultLimit + batch
         render()
     end
 end
@@ -255,7 +255,16 @@ end
 
 -- Recreate the input after pointer actions to restore keyboard focus.
 local function refocus()
-    searchId += 1
+    searchId = searchId + 1
+end
+
+-- Recreate the uncontrolled input without resetting the selected Overview scope.
+local function clearSearch()
+    controls.confirming, controls.windowId, controls.dockGroup = false, nil, nil
+    query = ""
+    refocus()
+    filter()
+    render()
 end
 
 local function interactive()
@@ -280,9 +289,27 @@ local function view()
         allWindows = allWindows, openWindows = openWindows, failure = failure,
         largeTiles = usesDock(), windowMatches = windowMatches, windowIndex = windowIndex, windowFilters = windowFilters,
         render = render, interactive = interactive, fail = fail, searchInput = searchInput, refocus = refocus,
+        clearSearch = clearSearch,
         appIcon = appIcon, togglePin = togglePin, launch = launch, scrolled = scrolled,
         lastOpened = lastOpened, openCount = openCount,
     }
+end
+
+-- Only the interactive layer writes session state. Keep queries and window IDs out of profile.json.
+local function saveSession()
+    if not sessionKey or passive then return end
+    local item = matches[selected]
+    local appId = item and item.app.id
+    local appKey = item and item.key
+    if not catalog then appId, appKey = saved.appId, saved.appKey end
+    if saved.query == query and saved.appId == appId and saved.appKey == appKey
+        and saved.overviewApps == controls.overviewApps and saved.overviewScope == controls.overviewScope
+        and saved.windowId == controls.windowId then return end
+    saved = {
+        query = query, appId = appId, appKey = appKey, overviewApps = controls.overviewApps,
+        overviewScope = controls.overviewScope, windowId = controls.windowId,
+    }
+    noctalia.state.set(sessionKey, saved)
 end
 
 -- Keep the host layer and input lifecycle independent of the selected layout.
@@ -291,10 +318,6 @@ render = function()
         layer.setNeedsFrameTick(false)
         layer.render(ui.spacer({ flexGrow = 1 }))
         return
-    end
-    if searchKey and not passive and (savedQuery ~= query or savedSelection ~= selected) then
-        savedQuery, savedSelection = query, selected
-        noctalia.state.set(searchKey, { query = query, selected = selected })
     end
     lookups, pendingIcons = 0, false
     if layout ~= "dashboard" then controls.showingHelp = false end
@@ -312,6 +335,7 @@ render = function()
             controls.windowId = card and card.id
         end
     end
+    saveSession()
     -- Never keep a window menu across focus loss, a different selection or a view change.
     if not windowMatches or controls.windowMenu ~= controls.windowId or passive or controls.dockGroup
         or controls.choosingLayout or controls.confirming then
@@ -368,15 +392,12 @@ function onKey(chord, pressed, repeated)
         if repeated then return end
         if controls.choosingStyle or controls.choosingLayout then
             controls.choosingStyle, controls.choosingLayout = false, false
-            searchId += 1
+            refocus()
             render()
             return
         end
-        controls.confirming = false
-        controls.windowId = nil
-        query = ""
-        searchId += 1 -- Recreate the uncontrolled input to clear and refocus it.
-        filter()
+        clearSearch()
+        return
     elseif windowMatches then
         if #windowMatches == 0 then return end
         local forward = chord == "Down" or chord == "ctrl+n"
@@ -385,7 +406,7 @@ function onKey(chord, pressed, repeated)
     elseif #matches > 0 then
         local forward = chord == "Down" or chord == "ctrl+n"
         selected = math.clamp(selected + (forward and 1 or -1), 1, #matches)
-        if selected > resultLimit then resultLimit += BATCH_SIZE end
+        if selected > resultLimit then resultLimit = resultLimit + BATCH_SIZE end
     else
         return
     end
@@ -430,7 +451,6 @@ noctalia.state.watch("profile", function(value)
     local sortChanged = layout ~= "compact" and query == "" and profile.appSort ~= value.appSort
     if profile.layout ~= value.layout then
         controls.choosingLayout, controls.dockGroup = false, nil
-        controls.overviewApps, controls.windowId, controls.overviewScope = false, nil, nil
     end
     profile = value
     refresh(sortChanged)
@@ -445,13 +465,25 @@ noctalia.state.watch("areas", function(value)
     for name in pairs(areas) do if not previous[name] then return render() end end
 end)
 
-local function restoreSearch()
-    local saved = searchKey and noctalia.state.get(searchKey) or {}
+-- Restore by identity, not position: ranking and Compact sections can change while hidden.
+local function restoreSession()
+    saved = sessionKey and noctalia.state.get(sessionKey) or saved
     query = saved.query or ""
+    controls.overviewApps = saved.overviewApps
+    controls.overviewScope = saved.overviewScope
+    controls.windowId = saved.windowId
     filter()
-    selected = math.min(saved.selected or 1, math.max(1, #matches))
+    if not saved.appId then return end
+    local fallback
+    for index, item in ipairs(matches) do
+        if item.key == saved.appKey then
+            fallback = index
+            break
+        end
+        if item.app.id == saved.appId then fallback = fallback or index end
+    end
+    selected = fallback or 1
     resultLimit = math.max(resultLimit, selected)
-    savedQuery, savedSelection = query, selected
 end
 
 local function loadCatalog(value)
@@ -459,11 +491,11 @@ local function loadCatalog(value)
     byId = {}
     for _, app in ipairs(catalog and catalog.apps or {}) do byId[app.id] = app end
     updateSections()
-    restoreSearch()
+    restoreSession()
     render()
 end
 
--- Only leaving an empty workspace resets its input; focus transfers retain the keyed UI tree.
+-- Workspace changes dismiss transient controls, not the monitor's browsing session.
 local function watchPersistentViews()
     local views = noctalia.state.get("persistentViews") or {}
     local workspace = views.workspaces and views.workspaces[outputName]
@@ -476,15 +508,15 @@ local function watchPersistentViews()
         local inactive = nextViews.active ~= outputName
         if workspace == id and passive == inactive and visible == (id ~= nil) then return end
         if workspace ~= nil and workspace ~= id then
-            query, savedQuery, savedSelection = "", "", 1
-            searchId += 1
             controls.showingHelp, controls.choosingStyle, controls.confirming, controls.choosingLayout = false, false, false, false
-            controls.overviewApps, controls.windowId, controls.overviewScope = false, nil, nil
-            filter()
         end
         if inactive or workspace ~= id then
             hoveredPin, controls.dockGroup, controls.windowMenu = nil, nil, nil
             windows.reset(workspace ~= id)
+        end
+        if id and id ~= workspace then
+            restoreSession()
+            refocus()
         end
         workspace, passive, visible = id, inactive, id ~= nil
         render()
@@ -502,11 +534,12 @@ local function start(isPassive)
             if outputs[outputName] == workspace then return end
             workspace = outputs[outputName]
             visible = workspace ~= nil
-            if visible then restoreSearch() end
+            if visible then restoreSession() end
             render()
         end)
     else
-        if noctalia.layer.supportsInteractiveOutput and compositor.canKeepAlive and searchKey then
+        if noctalia.layer.supportsInteractiveOutput and compositor.canKeepAlive and sessionKey
+            and noctalia.getConfig("visibility") ~= "focused" then
             watchPersistentViews()
         end
         noctalia.state.watch("previewPaths", function(value)

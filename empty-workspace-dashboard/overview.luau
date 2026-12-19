@@ -48,7 +48,7 @@ local function switcher(v)
         key = "overview:icons-only", glyph = icons and "list-details" or "layout-grid", controlSize = "sm",
         width = launchpad.tabHeight, height = launchpad.tabHeight,
         variant = icons and "primary" or "ghost",
-        tooltip = icons and "Show window titles and app names" or "Hide window titles and app names",
+        tooltip = icons and "Show window titles and app grid labels" or "Hide window titles and app grid labels",
         onClick = function()
             v.refocus()
             noctalia.state.set("setOverviewIconsOnly", not icons)
@@ -238,11 +238,11 @@ end
 
 -- Use the same monitor colors and abbreviations as Dashboard's window stickers.
 local function badges(v, card, app, sticker, width)
-    local identity = { v.appIcon(app, "on_surface", 16) }
-    if not v.profile.overviewIconsOnly then
-        table.insert(identity, ui.label({ text = app and app.name or card.fallback, maxWidth = math.floor(width * 0.4),
-            maxLines = 1, fontSize = 12, color = "on_surface" }))
-    end
+    local identity = {
+        v.appIcon(app, "on_surface", 16),
+        ui.label({ text = app and app.name or card.fallback, maxWidth = math.floor(width * 0.4),
+            maxLines = 1, fontSize = 12, color = "on_surface" }),
+    }
     local children = {
         ui.row({ height = 22, paddingH = 6, gap = 5, radius = 8, align = "center", fill = "surface/0.75" }, identity),
         ui.spacer({ flexGrow = 1 }),
@@ -287,6 +287,46 @@ local function tile(v, windows, card, width, imageHeight, active, sticker)
     return windows.overviewCard(card, visual, width, height, title .. " · " .. card.location)
 end
 
+-- Offer independent resets for scope and search, leaving the other filter intact.
+local function emptyState(v, stickers, width)
+    local searching = v.query ~= ""
+    local glyph, detail = "window-off", "No results for “" .. v.query .. "”"
+    local actions = {}
+    if v.controls.overviewScope ~= "all" then
+        for _, filter in ipairs(v.windowFilters) do
+            if filter.key == v.controls.overviewScope then
+                local space = filter.space
+                local output = filter.output or space.output
+                local sticker = stickers and stickers[output]
+                local name = sticker and sticker.text or output
+                if space then
+                    detail = name .. " · Workspace " .. space.index
+                else
+                    glyph, detail = "device-desktop", "On monitor " .. name
+                end
+                break
+            end
+        end
+        table.insert(actions, ui.button({
+            key = "overview:show-all", text = "Show all windows", variant = "outline", controlSize = "sm",
+            onClick = function() selectScope(v, "all") end,
+        }))
+    end
+    if searching then
+        table.insert(actions, ui.button({
+            key = "overview:clear-search", text = "Clear search", variant = "outline", controlSize = "sm",
+            onClick = v.clearSearch,
+        }))
+    end
+    return ui.column({ key = "overview-empty", flexGrow = 1, justify = "center", align = "center", gap = 8 }, {
+        ui.glyph({ name = searching and "search-off" or glyph, size = 48, color = "on_surface_variant" }),
+        ui.label({ text = searching and "No matching windows" or "No open windows",
+            fontSize = 18, fontWeight = "bold", color = "on_surface" }),
+        ui.label({ text = detail, maxLines = 1, maxWidth = width - 24, fontSize = 14, color = "on_surface_variant" }),
+        ui.row({ gap = 8, justify = "center" }, actions),
+    })
+end
+
 -- Subtract navigation from the width and height allocated by Launchpad.
 local function grid(v, windows, width, height)
     local cards = v.windowMatches
@@ -305,14 +345,11 @@ local function grid(v, windows, width, height)
             cells = {}
         end
     end
-    if #cards == 0 then
-        local message = v.controls.overviewScope == "all" and "No matching windows" or "No matching windows here · Select All to clear the filter"
-        table.insert(rows, ui.label({ text = message, color = "on_surface_variant" }))
-    end
     local selected = cards[v.windowIndex]
-    -- Rebuild the expanding region above the dock when the flex axis or filter height changes.
-    local results = ui.scroll({ key = "overview-windows:" .. mode, flexGrow = 1, gap = GAP,
-        revealKey = selected and ("card:" .. selected.id) }, rows)
+    -- Center empty results in the viewport rather than inside scrollable content.
+    local results = #cards == 0 and emptyState(v, stickers, width - rail)
+        or ui.scroll({ key = "overview-windows:" .. mode, flexGrow = 1, gap = GAP,
+            revealKey = selected and ("card:" .. selected.id) }, rows)
     if not filters then return results end
     local container = { key = "overview-grid:" .. mode, flexGrow = 1, gap = rail > 0 and GAP or 8 }
     if rail > 0 then return ui.row(container, { filters, results }) end

@@ -53,21 +53,23 @@ onlyInput("B")
 assert(state["search:A"].query == "abc" and state.persistentViews.workspaces.A == 1)
 step("layers")
 assert(#commands == 0)
+state["search:B"] = { query = "editor", overviewApps = true }
 b.occupied = true
 step()
 onlyInput("")
-assert(not state.persistentViews.workspaces.B and not next(state["search:B"]))
+assert(not state.persistentViews.workspaces.B and state["search:B"].overviewApps)
 b.occupied = false
 step()
 onlyInput("B")
 a.id = 3
 step()
-assert(#commands == 0 and not next(state["search:A"]) and state.persistentViews.workspaces.A == 3)
+assert(#commands == 0 and state["search:A"].query == "abc" and state.persistentViews.workspaces.A == 3)
 snapshot.layers[1].focus_on_enable = false
 step("layers")
 assert(not next(state.persistentViews) and state.passiveOutputs.A == 3)
 assert(commands[1].action == "hide" and commands[2].props.interactiveOutput == "all")
 assert(commands[#commands].action == "show" and commands[#commands].id == "dashboard")
+assert(state["search:B"].query == "editor" and state["search:A"].query == "abc")
 -- Overview always has individual cards, regardless of Dashboard's grouping.
 -- Switching to the dock-only layout must drop the available move commands.
 settings.show_windows, settings.window_layout = true, "workspace"

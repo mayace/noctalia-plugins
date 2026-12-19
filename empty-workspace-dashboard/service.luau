@@ -290,15 +290,6 @@ end
 local function reconcile()
     local mode = noctalia.getConfig("visibility")
     local nextWorkspace, outputs = targets(workspaces, windows, layers, mode)
-    -- Keep search only across focus transfers on the same empty workspace.
-    local function clearIfLeaving(output, id)
-        if outputs[output] == id then return end
-        if nextWorkspace and nextWorkspace.output == output and nextWorkspace.id == id then return end
-        noctalia.state.set("search:" .. output, {})
-    end
-    local previous = persistentViews and persistentViews.workspaces or passiveOutputs
-    for output, id in pairs(previous) do clearIfLeaving(output, id) end
-    if not persistentViews and shown and mode ~= "focused" then clearIfLeaving(shown.output, shown.id) end
     if mode ~= "focused" and (persistentViews or shown) and (nextWorkspace or next(outputs))
         and noctalia.layer.supportsInteractiveOutput and compositor.canKeepAlive and compositor.canKeepAlive(layers) then
         return keepAlive(nextWorkspace, outputs)
@@ -332,10 +323,7 @@ function onConfigChanged()
     publishWindows()
     -- Noctalia replaces the layer definition on settings changes, but keeps this service.
     setPreviews(nil)
-    local previous = persistentViews and persistentViews.workspaces or passiveOutputs
-    for output in pairs(previous) do noctalia.state.set("search:" .. output, {}) end
     stopPersistent()
-    if shown then noctalia.state.set("search:" .. shown.output, {}) end
     shown, passiveOutputs = nil, {}
     if refreshVisibility then refreshVisibility() end
     reconcile()

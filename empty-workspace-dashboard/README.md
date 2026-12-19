@@ -46,7 +46,9 @@ Choose **Dashboard visibility** in **Noctalia Settings → Plugins → Empty Wor
 - **Always visible**: show it on every monitor whose current workspace is empty.
 - **Always visible — dim unfocused**: use **Unfocused opacity (%)** (10–100%, default 70%) to fade the entire unfocused dashboard, including text and icons. This multiplies the existing background opacity rather than replacing it.
 
-Both always-visible modes work on Umbriel and Niri with stock Noctalia. Only the focused dashboard accepts input. Unfocused views are click-through, so focus the monitor before interacting. They show app icons instead of capturing window previews. Switching focus between monitors preserves each empty workspace’s search and selection in memory. Opening a window hides only that monitor’s dashboard and clears its search.
+Both always-visible modes work on Umbriel and Niri with stock Noctalia. Only the focused dashboard accepts input. Unfocused views are click-through, so focus the monitor before interacting. They show app icons instead of capturing window previews. Opening a window hides only that monitor’s dashboard.
+
+All visibility modes remember each monitor’s search and selected application in memory for the plugin session. Overview also remembers the Windows/Apps tab, filter and selected window. Returning to any empty workspace on the same monitor restores these choices, even if the dashboard was recreated. Missing selections fall back to available results. Search queries and window IDs are not saved to disk.
 
 Opening Noctalia’s desktop widget editor hides all dashboards so the editor toolbar can receive clicks. Closing it restores eligible dashboards. On Niri, allow about one second for either change.
 
@@ -72,11 +74,13 @@ Switch to an empty workspace. Click the **grid button** in the header and choose
 - **Compact** (default) shows Pinned, Recently opened, Most opened, then All applications in alphabetical order. Typing replaces these sections with one fuzzy search list.
 - **Dashboard** puts search at the top, followed by Pinned, Open windows, side-by-side Recently opened and Most opened cards, and a full-width All applications grid. If only one usage card is available, it fills the row. Click an entry or use **Tab / Shift+Tab** and **Enter** to open it.
 - **Launchpad** shows large, labeled app icons under a centered search field. Scroll the grid or type to filter it. Click a grid tile to launch the app, even if it’s already running. Hover over a tile to pin or unpin it.
-- **Overview** starts on **Windows**, with one card per open window across workspaces and monitors. Search by app name or window title and click a card or press **Enter** to focus it. Choose **Apps** to launch an app instead. Switching views keeps your search. If Windows has no matches, Enter does nothing; Overview only falls back to Apps automatically when there are no windows or window display is disabled.
+- **Overview** initially opens on **Windows**, with one card per open window across workspaces and monitors. Search by app name or window title and click a card or press **Enter** to focus it. Choose **Apps** to launch an app instead. Switching views keeps your search. If Windows has no matches, Enter does nothing; Overview only falls back to Apps automatically when there are no windows or window display is disabled.
 
-Use the **Windows** and **Apps** buttons below search to switch views. Hover over the icons on the right for their actions. The rightmost grid icon enables **Icons only**, hiding window titles and app names in both Overview views. Click the highlighted list icon to restore names. Window cards keep their app icon, monitor and workspace badges, and use the extra space for previews. Hover for titles or app names. The choice persists independently of Dashboard and does not affect Launchpad.
+Use the **Windows** and **Apps** buttons below search to switch views. Hover over the icons on the right for their actions. The rightmost grid icon enables **Icons only**. In **Windows**, it hides window titles but keeps the app icon and name, monitor badge and workspace label. Previews use the extra space. In **Apps**, it hides app names. Click the highlighted list icon to restore labels. Hover for titles or app names. The choice persists independently of Dashboard and does not affect Launchpad.
 
 **Overview visible rows** targets **3** full rows before scrolling. Choose **1–6** in plugin settings, or **0** for Auto. The grid uses fewer rows when space is tight or there are fewer matches. It accounts for the dock and navigation layout; temporary menus can cover part of the grid without resizing cards.
+
+When the Overview window grid is empty, **Show all windows** resets the monitor or workspace filter without clearing your search. **Clear search** keeps the selected monitor or workspace. Both actions appear when both filters apply.
 
 **Overview filters** appear under **Windows**. Select a monitor to see its windows, a workspace number to narrow the grid, or **All** to reset. Badges count search matches. Dimmed workspaces remain selectable. Hover for the full connector and workspace name. These buttons filter the grid; they don’t switch your desktop or change the dock.
 
