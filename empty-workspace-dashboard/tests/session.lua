@@ -21,6 +21,7 @@ local function controller(output, visibility, passive)
         ["./styles.luau"] = { get = noop }, ["./compact.luau"] = noop,
         ["./dashboard_layout.luau"] = { cardWidth = noop },
         ["./launchpad.luau"] = { gridColumns = function() return 6 end, rowHeight = 100 },
+        ["./dock.luau"] = {},
         ["./windows.luau"] = { begin = noop, finish = noop, reset = noop, awaitingHover = noop },
         ["./overview.luau"] = { panel = function(v) view = v end },
     }

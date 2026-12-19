@@ -69,6 +69,10 @@ The plugin checks the running shell and the rule on its own mapped surface. With
 
 ### Dashboard controls
 
+**Floating context menus:** On Noctalia builds with `layer.openContextMenu`, right-click an Overview window, a movable Dashboard window in Flat view or a dock icon to open a compact menu at the pointer. Click outside or press **Esc** to dismiss it and resume typing in search. If a window closes while the menu is open, its entry can remain visible until dismissal, but selecting it won’t act on a different window. Stock builds and menus that exceed the host’s limits use the inline controls instead. No plugin setting is required.
+
+With multiple monitors, builds that support native menu badges show the same colored monitor stickers as Overview beside **Move here** and **Move to**. Older native menus keep the full destination name instead.
+
 Switch to an empty workspace. Click the **grid button** in the header and choose **Compact**, **Dashboard**, **Launchpad** or **Overview** without clearing your search. Click the highlighted layout again to dismiss the chooser. The selected app stays selected when it’s available in the new list.
 
 - **Compact** (default) shows Pinned, Recently opened, Most opened, then All applications in alphabetical order. Typing replaces these sections with one fuzzy search list.
@@ -97,14 +101,14 @@ Counts reflect your search across all workspaces, before the selected filter. Em
 **Overview window cards** resize as the number of matches changes. Each shows the window title, an app badge and its workspace when known. With multiple monitors, a colored badge identifies the output. Overview uses icons by default. Choose **Preview** under **Default open window style** or use Dashboard’s photo button for snapshots. The same capture limits and privacy rules apply.
 
 - Hover over a card and click **×** to request a normal close. The app can still ask you to save.
-- Right-click a card for **Focus**, **Close window** and **Cancel**. The menu temporarily replaces the Windows/Apps tabs. Right-click the same card again or press **Esc** (with shortcut support) to dismiss it without clearing your search.
+- Right-click a card for **Focus** and **Close window**. The inline fallback temporarily replaces the Windows/Apps tabs. Choose **Cancel**, right-click the same card again or press **Esc** (with shortcut support) to dismiss it without clearing your search.
 - On Niri or a compatible Umbriel build, eligible cards also offer **Move here** and **Move to** another monitor’s active workspace. The current workspace is omitted. Moving a window here hides Overview because the workspace is no longer empty. Application grouping remains in Dashboard.
 
 The **Launchpad and Overview dock** keeps pins in their saved order and shows other running apps after a divider. Search filters the grid, not the dock. Use the arrows to page through long lists.
 
 - Click an idle pin to launch it. A dot means the app has an open window. Click a running app to focus its window.
-- A count means multiple windows are open. **Left-click or right-click** the icon to open the same app menu. The **Preview** window style enables snapshots in the window list; otherwise it uses icons.
-- **Right-click** any dock icon to open its menu, even if it has one window or none. Choose **New Window**, **Pin to Dock** or **Unpin from Dock**, or select an open window. Apps without a matching desktop entry only offer window selection. Right-click again, choose **Cancel**, type a search, or press **Esc** (with shortcut support) to dismiss the menu.
+- A count means multiple windows are open. **Left-click** the icon to open the inline picker above the dock. The **Preview** window style enables snapshots in this picker; otherwise it uses icons. The floating menu lists window titles and locations instead.
+- **Right-click** any dock icon to open its menu, even if it has one window or none. Choose **New Window**, **Pin to Dock** or **Unpin from Dock**, or select an open window. Apps without a matching desktop entry only offer window selection. To dismiss the inline picker, right-click again on stock builds, choose **Cancel**, type a search or press **Esc** (with shortcut support).
 - **Middle-click** requests a new window directly on builds with [button middle-click support](#optional-middle-click-support). Both paths prefer the desktop entry’s New Window or New Instance action. Otherwise they launch the app normally, which can focus an existing window for single-instance apps.
 - Unpinning a running app keeps it in the running section until its last window closes. Turn off **Show open windows in Dashboard, Launchpad and Overview** for a pins-only dock.
 
@@ -152,7 +156,7 @@ Choose **Default open window layout** in plugin settings. **Use previous groupin
 - **Output columns** gives each monitor with windows its own independently scrollable column. If the columns won't fit, the dashboard uses rows without changing your preference.
 - **Output rows** puts each monitor's windows under its own heading in one scrolling list.
 
-On **Niri** or a supported **Umbriel** build, right-click an individual window in **Flat** view to replace the grid with move options. Choose **Move here** to bring the window to the dashboard’s workspace, or select another monitor to send it to that monitor’s active workspace. The current location of the window is omitted. Moving a window here hides the dashboard because the workspace is no longer empty. Choose **Cancel** or press **Esc** (with shortcut support) to return. Expand application groups before moving a window. Umbriel excludes pinned, minimized, scratchpad and unassigned windows from moves.
+On **Niri** or a supported **Umbriel** build, right-click an individual window in **Flat** view for move options. Only the inline fallback replaces the grid. Choose **Move here** to bring the window to the dashboard’s workspace, or select another monitor to send it to that monitor’s active workspace. The current location of the window is omitted. Moving a window here hides the dashboard because the workspace is no longer empty. Choose **Cancel** or press **Esc** (with shortcut support) to exit the inline chooser. Expand application groups before moving a window. Umbriel excludes pinned, minimized, scratchpad and unassigned windows from moves.
 
 **Drag and drop (Umbriel only):** Enable **Drag windows in Flat view and Overview (Umbriel)** in plugin settings. This is off by default because it requires both Umbriel’s move-by-ID support and a Noctalia build with `ui.dragSource` and `ui.dropZone` enabled on plugin layers. The keyboard patch alone is not enough.
 

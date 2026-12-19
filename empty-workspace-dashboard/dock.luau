@@ -1,9 +1,10 @@
 local usage = require("./usage.luau")
 local styles = require("./styles.luau")
+local menu = require("./context_menu.luau")
 local dock = { stripHeight = 54 + 2 * 6 } -- icon hit area plus vertical padding
 local page = 1
 
--- Either click toggles the same menu for a multi-window app.
+-- Left-click keeps the preview picker; stock right-click uses it too.
 local function toggle(v, entry)
     if v.controls.dockGroup == entry.key then
         v.controls.dockGroup = nil
@@ -26,7 +27,26 @@ local function newWindow(v, app)
     v.launch(app, true)
 end
 
--- Layers cannot use panel.openContextMenu. Keep actions and windows above the dock.
+-- Resolve the app and its windows again after compositor or profile updates.
+function dock.activate(v, windows, action, key)
+    for _, entry in ipairs(usage.dockEntries(v.pins, v.allWindows)) do
+        if entry.key == key then
+            local app = v.byId[entry.app]
+            if app and action == "new" then return newWindow(v, app) end
+            if app and (action == "pin" or action == "unpin") then
+                local pinned = table.find(v.profile.pins, app.id) ~= nil
+                if pinned == (action == "unpin") then v.togglePin(app) end
+                return
+            end
+            for _, card in ipairs(entry.windows) do
+                if action == "focus:" .. card.id then return windows.focus(card.id) end
+            end
+            return
+        end
+    end
+end
+
+-- Inline actions for the preview picker and hosts without native menus.
 local function actions(v, app)
     local items = {}
     if app then
@@ -108,7 +128,14 @@ local function item(v, windows, entry)
             end
         end,
         onRightClick = function()
-            if v.interactive() then toggle(v, entry) end
+            if not v.interactive() then return end
+            local pinned = app and table.find(v.profile.pins, app.id) ~= nil
+            if menu.dock(entry, app, pinned) then
+                -- Clear the inline picker and restore search before native dismissal.
+                dismiss(v)
+            else
+                toggle(v, entry)
+            end
         end,
     }
     if app and noctalia.layer.supportsButtonMiddleClick then

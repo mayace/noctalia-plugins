@@ -1,0 +1,54 @@
+-- Run from the repository root with: lua empty-workspace-dashboard/tests/context_menu.lua
+local root = "empty-workspace-dashboard/"
+local layer = {}
+local capabilities = {}
+local menuEnv = setmetatable({ layer = layer, noctalia = { layer = capabilities } }, { __index = _G })
+local menu = assert(loadfile(root .. "context_menu.luau", "t", menuEnv))()
+local card = { id = "7", app = "a", title = "Test", location = "A", workspace = "1", movable = true }
+local group = { cards = { card }, targets = { { workspace = "1", output = "A" }, { workspace = "2", focused = true } } }
+local entry = { key = "desktop:a", windows = { card } }
+local app = { id = "a", name = "Test" }
+assert(not menu.window(card, group, true) and not menu.dock(entry, app, false))
+local request
+layer.openContextMenu = function(value) request = value; return true end
+assert(menu.window(card, group, true) and request.context == card.id)
+assert(request.items[2].id == "focus" and request.items[3].id == "move:2" and request.items[5].id == "close")
+assert(menu.window(card, group, false) and #request.items == 2 and request.items[2].id == "move:2")
+-- Keep connector names until the host explicitly supports colored badges.
+local stickers = { A = { text = "DP1", fill = "#2159A5" }, B = { text = "DP2", fill = "#16704C" } }
+group.targets[2].output = "A"
+group.targets[3] = { workspace = "3", output = "B" }
+assert(menu.window(card, group, false, stickers))
+assert(not request.items[3].badge and request.items[3].label == "Move to B")
+capabilities.supportsContextMenuBadges = true
+assert(menu.window(card, group, true, stickers))
+assert(request.items[3].badge == stickers.A and request.items[3].id == "move:2")
+assert(request.items[4].badge == stickers.B and request.items[4].id == "move:3")
+assert(menu.dock(entry, app, true) and request.context == entry.key and request.items[3].id == "unpin")
+local focus = request.items[5].id
+-- Oversized requests must fall back without calling the native validator.
+layer.openContextMenu = function() error("invalid request reached host") end
+card.title = string.rep("x", 513)
+assert(not menu.window(card, group, true))
+card.title = "Test"
+for i = 2, 65 do entry.windows[i] = { id = tostring(i + 10), title = "Other", location = "B" } end
+assert(not menu.dock(entry, app, false))
+
+-- Actions resolve the live window membership and cannot invert an already-applied pin change.
+local modules = { ["./usage.luau"] = dofile(root .. "usage.luau"), ["./styles.luau"] = {}, ["./context_menu.luau"] = menu }
+local env = setmetatable({ require = function(name) return assert(modules[name]) end,
+    table = { find = function(list, value) if list[1] == value then return 1 end end } }, { __index = _G })
+local dock = assert(loadfile(root .. "dock.luau", "t", env))()
+local focused, toggled
+local windows = { focus = function(id) focused = id end }
+local view = { pins = { app }, allWindows = { group }, byId = { a = app }, profile = { pins = { "a" } },
+    togglePin = function(value) toggled = value end }
+dock.activate(view, windows, focus, entry.key)
+assert(focused == "7")
+focused, group.cards = nil, { { id = "8", app = "a" } }
+dock.activate(view, windows, focus, entry.key)
+dock.activate(view, windows, "pin", entry.key)
+assert(not focused and not toggled)
+dock.activate(view, windows, "unpin", entry.key)
+assert(toggled == app)
+print("Context menu tests passed")

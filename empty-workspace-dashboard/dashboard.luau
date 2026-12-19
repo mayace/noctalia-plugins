@@ -4,6 +4,7 @@ local styles = require("./styles.luau")
 local compact = require("./compact.luau")
 local dashboardLayout = require("./dashboard_layout.luau")
 local windows = require("./windows.luau")
+local dock = require("./dock.luau")
 local launchpad = require("./launchpad.luau")
 local overview = require("./overview.luau")
 local controls = { confirming = false, choosingStyle = false, choosingLayout = false, showingHelp = false }
@@ -295,6 +296,11 @@ local function view()
     }
 end
 
+-- Native popups can outlive the render that opened them. Resolve against live data.
+local function onDockMenuAction(action, key)
+    if interactive() and usesDock() then dock.activate(view(), windows, action, key) end
+end
+
 -- Only the interactive layer writes session state. Keep queries and window IDs out of profile.json.
 local function saveSession()
     if not sessionKey or passive then return end
@@ -554,5 +560,6 @@ end
 return {
     start = start, onFrameTick = onFrameTick, onConfigChanged = onConfigChanged,
     onKey = onKey, onPinHover = onPinHover, onWindowHover = windows.onWindowHover,
+    onWindowMenuAction = windows.onMenuAction, onDockMenuAction = onDockMenuAction,
     onWindowDragStart = windows.onWindowDragStart, onWindowDragEnd = windows.onWindowDragEnd,
 }

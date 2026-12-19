@@ -26,7 +26,7 @@ command -v "$bin" >/dev/null || fail 'Noctalia not found. Set NOCTALIA_BIN to th
 [[ -x /usr/bin/python3 ]] || fail 'Missing /usr/bin/python3'
 /usr/bin/python3 apps.py list >/dev/null || fail 'Cannot load applications. Check Python, PyGObject and GIO.'
 for file in plugin.toml previews.py active.luau passive.luau dashboard.luau \
-    compact.luau dashboard_layout.luau launchpad.luau overview.luau dock.luau apps.luau toolbar.luau windows.luau styles.luau \
+    compact.luau dashboard_layout.luau launchpad.luau overview.luau dock.luau context_menu.luau apps.luau toolbar.luau windows.luau styles.luau \
     compositor.luau umbriel.luau niri.luau visibility.luau service.luau usage.luau translations/en.json; do
     [[ -r $file ]] || fail "Missing $file"
 done

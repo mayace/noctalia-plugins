@@ -2,6 +2,7 @@ local compositor = require("./compositor.luau")
 local usage = require("./usage.luau")
 local styles = require("./styles.luau")
 local toolbar = require("./toolbar.luau")
+local menu = require("./context_menu.luau")
 
 -- Each layer has its own module instance. Named handlers use the latest view,
 -- even when a drag outlives the card that started it.
@@ -391,6 +392,21 @@ function windows.workspaceTarget(space, button, width)
     }, { button })
 end
 
+-- Only act on the original window. Move destinations are rechecked by moveWindow.
+function windows.onMenuAction(action, id)
+    if not v.interactive() or v.showingHelp then return end
+    if v.windowMatches then
+        local selected = v.windowMatches[v.windowIndex]
+        if not selected or selected.id ~= id then return end
+        if action == "focus" then return windows.focus(id) end
+        if action == "close" then return closeWindow(id) end
+    elseif not v.dashboard then
+        return
+    end
+    local workspace = action:match("^move:(.+)$")
+    if workspace then moveWindow(id, workspace) end
+end
+
 -- Overlay one focusable button because layout containers don't receive right-clicks.
 -- Keep the close corner outside that button, as in Dashboard's non-drag cards.
 function windows.overviewCard(card, visual, width, height, tooltip)
@@ -405,7 +421,13 @@ function windows.overviewCard(card, visual, width, height, tooltip)
             if not v.interactive() or not v.windowMatches then return end
             v.controls.dockGroup = nil
             v.controls.windowId = id
-            if v.controls.windowMenu == id then v.controls.windowMenu = nil else v.controls.windowMenu = id end
+            if v.controls.windowMenu == id or menu.window(card, v.openWindows[1], true, outputStickers()) then
+                -- Native dismissal has no callback. Restore search behind the popup.
+                v.refocus()
+                v.controls.windowMenu = nil
+            else
+                v.controls.windowMenu = id
+            end
             v.render()
         end,
     }
@@ -617,7 +639,12 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
         if not focusOnly and v.interactive() and window.movable and not window.members and group.targets and group.targets[1] then
             input.tooltip ..= " · Right-click to move"
             input.onRightClick = function()
-                movingId = window.id
+                if not v.interactive() then return end
+                if menu.window(window, group, false, outputStickers()) then
+                    v.refocus()
+                else
+                    movingId = window.id
+                end
                 v.render()
             end
             if drag and not grip then
