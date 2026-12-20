@@ -167,6 +167,36 @@ default = true
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
+key = "overview_indicator_color"
+type = "select"
+label_key = "settings.overview_indicator_color"
+default = "monitor"
+options = [
+    { value = "monitor", label_key = "settings.indicator_monitor" },
+    { value = "green", label_key = "settings.indicator_green" },
+]
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "overview_indicator_position"
+type = "select"
+label_key = "settings.overview_indicator_position"
+default = "workspace"
+options = [
+    { value = "workspace", label_key = "settings.indicator_workspace" },
+    { value = "top_left", label_key = "settings.indicator_top_left" },
+    { value = "top_right", label_key = "settings.indicator_top_right" },
+]
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "overview_indicator_text"
+type = "bool"
+label_key = "settings.overview_indicator_text"
+default = false
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
 key = "overview_navigation"
 type = "select"
 label_key = "settings.overview_navigation"
@@ -264,7 +294,7 @@ anchors = ["top", "bottom", "left", "right"]
 exclusive_zone = 0
 keyboard = "on_demand"
 # install.sh enables this only on builds supporting layer shortcuts.
-# capture_keys = ["Up", "Down", "Escape", "ctrl+p", "ctrl+n", "ctrl+shift+p"]
+capture_keys = ["Up", "Down", "Escape", "ctrl+p", "ctrl+n", "ctrl+shift+p"]
 output = "focused"
 
 [[layer]]

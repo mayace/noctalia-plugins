@@ -283,12 +283,16 @@ assert(active == 1 and visibleWindows[active].id == "1")
 
 -- Scope counts follow search before selecting a monitor or workspace. Empty
 -- destinations remain available and repeated workspace indices are independent.
-local spacesForOverview = usage.moveTargets({
+local overviewWorkspaces = {
     { id = "b1", output = "B", index = 1, active = true },
     { id = "a10", output = "A", index = 10 },
     { id = "a2", output = "A", index = 2 },
     { id = "a1", output = "A", index = 1, active = true },
-}, true)
+}
+local spacesForOverview = usage.moveTargets(overviewWorkspaces, true)
+assert(spacesForOverview[1].active and not spacesForOverview[2].active and spacesForOverview[4].active)
+local marked = usage.windowCards({ { workspace = "a2" }, { workspace = "b1" } }, overviewWorkspaces, {})
+assert(not marked[1].workspaceActive and marked[2].workspaceActive)
 assert(spacesForOverview[1].workspace == "a1" and spacesForOverview[2].workspace == "a2")
 local overviewGroups = { { spaces = spacesForOverview, cards = {
     { id = "1", output = "A", workspace = "a1", app = "browser" },

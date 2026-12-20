@@ -136,7 +136,7 @@ function usage.moveTargets(workspaces, includeInactive)
     for _, ws in ipairs(workspaces) do
         if (includeInactive or ws.active) and ws.id and ws.output and ws.output ~= "" and ws.index then
             table.insert(targets, { output = ws.output, workspace = ws.id, focused = ws.focused,
-                index = ws.index, name = ws.name })
+                index = ws.index, name = ws.name, active = ws.active })
         end
     end
     table.sort(targets, function(a, b)
@@ -182,6 +182,7 @@ function usage.windowCards(windows, workspaces, identities)
             title = window.title ~= "" and window.title or nil,
             fallback = appId ~= "" and appId or "Untitled window",
             output = output, workspace = label and ws.id, workspaceLabel = label, index = ws and tonumber(ws.index),
+            workspaceActive = ws and ws.active,
             location = label and (output .. " · WS " .. label) or output,
         })
     end

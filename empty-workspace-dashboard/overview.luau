@@ -73,9 +73,16 @@ local function selectScope(v, key)
     v.render()
 end
 
--- Keep the entire label and badge inside one clickable, droppable footprint.
-local function scopeButton(v, windows, filter, sticker, counts)
+-- Noctalia has no success color role for plugin UI elements.
+local function markerColor(sticker)
+    if noctalia.getConfig("overview_indicator_color") == "green" then return "#22C55E" end
+    return sticker and sticker.fill or "primary"
+end
+
+-- Look up monitor colors in stickers without giving workspace buttons a monitor fill.
+local function scopeButton(v, windows, filter, stickers, counts)
     local space, output = filter.space, filter.output
+    local sticker = stickers and stickers[output]
     local active = v.controls.overviewScope == filter.key
     local label, tooltip = "All", "All windows"
     if space then
@@ -100,6 +107,14 @@ local function scopeButton(v, windows, filter, sticker, counts)
     end
     local visual = ui.row({ width = size, height = 32, radius = 10, gap = 4, align = "center",
         justify = "center", fill = active and "primary" or (sticker and sticker.fill) }, children)
+    if space and space.active then
+        -- Overlay the underline inside the existing click and drop target.
+        local fill = markerColor(stickers and stickers[space.output])
+        if active and fill == "primary" then fill = "on_primary" end
+        visual = ui.column({ width = size, height = 32, align = "center", gap = -5 }, {
+            visual, ui.row({ width = size - 14, height = 3, radius = 2, fill = fill }, {}),
+        })
+    end
     local button = ui.column({ width = size, height = 32, gap = -32 }, {
         visual, ui.button({ key = "filter:" .. filter.key, width = size, height = 32,
             tooltip = tooltip, variant = "ghost", onClick = function() selectScope(v, filter.key) end }),
@@ -141,7 +156,7 @@ local function navigation(v, windows, width, stickers, mode)
     end
     for _, group in ipairs(groups) do
         for index, filter in ipairs(group) do
-            local button, size = scopeButton(v, windows, filter, stickers and stickers[filter.output], counts)
+            local button, size = scopeButton(v, windows, filter, stickers, counts)
             local belowMonitor = sidebar and index == 2 and group[1].output
             if belowMonitor or lineWidth + size > available - 12 then finishLine() end
             table.insert(buttons, button)
@@ -236,8 +251,18 @@ local function gridSize(count, width, height, target)
     return columns, tileWidth, math.max(minimum, imageHeight)
 end
 
--- Use the same monitor colors and abbreviations as Dashboard's window stickers.
-local function badges(v, card, app, sticker, width)
+-- These markers are purely visual; the window and close button own all input.
+local function windowMarker(sticker, showText)
+    local dot = ui.row({ width = 8, height = 8, radius = 4, fill = markerColor(sticker) }, {})
+    if not showText then return dot end
+    return ui.row({ height = 20, paddingH = 6, gap = 4, align = "center", radius = 10, fill = "#000000BF" }, {
+        dot, ui.label({ text = "Active", fontSize = 11, fontWeight = "bold", color = "#FFFFFF" }),
+    })
+end
+
+-- Reserve label space for the optional inline marker without changing the card height.
+local function badges(v, card, app, sticker, width, marker, showText)
+    if marker and showText then width -= 56 end
     local identity = {
         v.appIcon(app, "on_surface", 16),
         ui.label({ text = app and app.name or card.fallback, maxWidth = math.floor(width * 0.4),
@@ -253,6 +278,7 @@ local function badges(v, card, app, sticker, width)
         }))
     end
     if card.workspaceLabel then
+        if marker then table.insert(children, marker) end
         table.insert(children, ui.label({ text = "WS " .. card.workspaceLabel, maxLines = 1,
             maxWidth = math.max(44, math.floor(width * 0.6) - 100), fontSize = 12, color = "on_surface_variant" }))
     end
@@ -275,10 +301,23 @@ local function tile(v, windows, card, width, imageHeight, active, sticker)
                 or v.appIcon(app, "on_surface", 64),
         }),
     }
+    local marker, showText
+    if card.workspaceActive then
+        local position = noctalia.getConfig("overview_indicator_position")
+        showText = noctalia.getConfig("overview_indicator_text")
+        marker = windowMarker(sticker, showText)
+        if position == "top_left" or position == "top_right" then
+            -- Keep the marker underneath the hover close button without shifting the preview.
+            content[1] = ui.column({ width = imageWidth, height = imageHeight, gap = -imageHeight }, {
+                content[1], ui.row({ width = imageWidth, justify = position == "top_right" and "end" or "start" }, { marker }),
+            })
+            marker = nil
+        end
+    end
     if not v.profile.overviewIconsOnly then
         table.insert(content, ui.label({ text = title, maxLines = 1, maxWidth = imageWidth, fontSize = 14, color = "on_surface" }))
     end
-    table.insert(content, badges(v, card, app, sticker, imageWidth))
+    table.insert(content, badges(v, card, app, sticker, imageWidth, marker, showText))
     local visual = ui.column({
         width = width, height = height, padding = 8, gap = 4,
         radius = v.dashboardStyle.radius or 14, fill = active and "primary/0.18" or "surface/0.60",
