@@ -32,6 +32,14 @@ function menu.window(card, group, overview, stickers)
     return #items > 1 and open(items, "onWindowMenuAction", card.id)
 end
 
+-- Share the exact close count between the native menu and inline picker.
+function menu.dockCloseLabel(entry)
+    local count = #entry.windows
+    if count == 1 then return "Close Window" end
+    if count > 1 then return "Close All Windows (" .. count .. ")" end
+    return nil
+end
+
 -- Use stable IDs rather than window positions: the compositor can reorder the list.
 function menu.dock(entry, app, pinned)
     if not layer.openContextMenu then return false end
@@ -43,6 +51,11 @@ function menu.dock(entry, app, pinned)
     end
     for _, card in ipairs(entry.windows) do
         table.insert(items, { id = "focus:" .. card.id, label = (card.title or card.fallback) .. " · " .. card.location })
+    end
+    local close = menu.dockCloseLabel(entry)
+    if close then
+        table.insert(items, { kind = "separator" })
+        table.insert(items, { id = "close", label = close })
     end
     return #items > 1 and open(items, "onDockMenuAction", entry.key)
 end

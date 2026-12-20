@@ -6,6 +6,7 @@ local page = 1
 
 -- Left-click keeps the preview picker; stock right-click uses it too.
 local function toggle(v, entry)
+    v.controls.dockClose = nil
     if v.controls.dockGroup == entry.key then
         v.controls.dockGroup = nil
     else
@@ -14,8 +15,9 @@ local function toggle(v, entry)
     v.render()
 end
 
+-- Return keyboard input to search after a dock action.
 local function dismiss(v)
-    v.controls.dockGroup = nil
+    v.controls.dockGroup, v.controls.dockClose = nil, nil
     v.refocus()
     v.render()
 end
@@ -27,10 +29,25 @@ local function newWindow(v, app)
     v.launch(app, true)
 end
 
--- Resolve the app and its windows again after compositor or profile updates.
-function dock.activate(v, windows, action, key)
+-- The inline picker supplies its original entry; native menus deliver only a key.
+-- Never substitute a newly opened window for one shown when the menu opened.
+function dock.activate(v, windows, action, key, original)
+    original = original or v.controls.dockMenuEntry
+    v.controls.dockMenuEntry = nil
     for _, entry in ipairs(usage.dockEntries(v.pins, v.allWindows)) do
         if entry.key == key then
+            if action == "close" then
+                if not v.interactive() or not original or original.key ~= key
+                    or not usage.sameWindowMembers(original.windows, entry.windows) then return end
+                if #entry.windows == 1 then
+                    dismiss(v)
+                    windows.closeMembers(entry.windows)
+                else
+                    v.controls.dockGroup, v.controls.dockClose = key, entry
+                    v.render()
+                end
+                return
+            end
             local app = v.byId[entry.app]
             if app and action == "new" then return newWindow(v, app) end
             if app and (action == "pin" or action == "unpin") then
@@ -46,8 +63,30 @@ function dock.activate(v, windows, action, key)
     end
 end
 
--- Inline actions for the preview picker and hosts without native menus.
-local function actions(v, app)
+-- Confirm only the exact set presented for this app, across all workspaces.
+function dock.confirmClose(v, windows, request)
+    if not v.interactive() or v.controls.dockClose ~= request or v.controls.dockGroup ~= request.key then return end
+    dismiss(v)
+    for _, entry in ipairs(usage.dockEntries(v.pins, v.allWindows)) do
+        if entry.key == request.key and usage.sameWindowMembers(request.windows, entry.windows) then
+            windows.closeMembers(request.windows)
+            return
+        end
+    end
+end
+
+-- Use the same close action for the inline picker and native menu fallback.
+local function actions(v, windows, entry, app)
+    local request = v.controls.dockClose
+    if request then
+        return ui.row({ align = "center", gap = 10 }, {
+            ui.label({ text = "Close all " .. #request.windows .. " windows across all workspaces?" }),
+            ui.button({ key = "dock-close-cancel", text = "Cancel", controlSize = "sm",
+                onClick = function() dismiss(v) end }),
+            ui.button({ key = "dock-close-confirm", text = "Close All", variant = "destructive", controlSize = "sm",
+                onClick = function() dock.confirmClose(v, windows, request) end }),
+        })
+    end
     local items = {}
     if app then
         local pinned = table.find(v.profile.pins, app.id) ~= nil
@@ -62,6 +101,13 @@ local function actions(v, app)
                 dismiss(v)
                 v.togglePin(app)
             end,
+        }))
+    end
+    local close = menu.dockCloseLabel(entry)
+    if close then
+        table.insert(items, ui.button({
+            key = "dock-close", text = close, controlSize = "sm", variant = "destructive",
+            onClick = function() dock.activate(v, windows, "close", entry.key, entry) end,
         }))
     end
     table.insert(items, ui.button({
@@ -82,9 +128,9 @@ local function popup(v, windows, entry, width)
             ui.label({ text = app and app.name or entry.fallback, fontWeight = "bold",
                 maxWidth = innerWidth - 30, maxLines = 1, color = "on_surface" }),
         }),
-        actions(v, app),
+        actions(v, windows, entry, app),
     }
-    if #entry.windows > 0 then
+    if #entry.windows > 0 and not v.controls.dockClose then
         table.insert(content, ui.box({ width = innerWidth, height = 1, fill = "on_surface/0.18" }))
         table.insert(content, windows.picker(entry.windows, innerWidth))
     end
@@ -131,6 +177,7 @@ local function item(v, windows, entry)
             if not v.interactive() then return end
             local pinned = app and table.find(v.profile.pins, app.id) ~= nil
             if menu.dock(entry, app, pinned) then
+                v.controls.dockMenuEntry = entry
                 -- Clear the inline picker and restore search before native dismissal.
                 dismiss(v)
             else
@@ -151,7 +198,7 @@ end
 function dock.panel(v, windows, width)
     local entries = usage.dockEntries(v.pins, v.allWindows)
     if #entries == 0 then
-        page, v.controls.dockGroup = 1, nil
+        page, v.controls.dockGroup, v.controls.dockClose = 1, nil, nil
         return nil
     end
     local available = width - 24 - 8 -- padding and divider
@@ -182,6 +229,12 @@ function dock.panel(v, windows, width)
         table.insert(items, item(v, windows, entry))
     end
     if pages > 1 then arrow(1, "chevron-right", "Next dock apps") end
+    local request = v.controls.dockClose
+    if request and (not selected or request.key ~= selected.key
+        or not usage.sameWindowMembers(request.windows, selected.windows)) then
+        -- Dismiss rather than replacing confirmation with a different action under the pointer.
+        v.controls.dockClose, selected = nil, nil
+    end
     if not selected then v.controls.dockGroup = nil end
     local strip = ui.row({ height = dock.stripHeight, justify = "center", align = "center" }, {
         ui.row({ key = "dock", paddingH = 12, paddingV = 6, gap = 6, align = "center",

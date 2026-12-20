@@ -274,6 +274,12 @@ local function closeWindow(id)
     if command then windowAction(command, "close") end
 end
 
+-- Callers validate the original membership before dispatching normal close requests.
+function windows.closeMembers(members)
+    if not v.interactive() then return end
+    for _, member in ipairs(members) do closeWindow(member.id) end
+end
+
 -- Reject stale clicks if focus moved to a different workspace while hovering.
 local function moveHereButton(id, workspace)
     local key = "move-here:" .. id
@@ -728,7 +734,7 @@ local function closeChooser(request)
             if pendingClose ~= request then return end
             pendingClose = nil
             if validClose(request) then
-                for _, member in ipairs(request.members) do closeWindow(member.id) end
+                windows.closeMembers(request.members)
             end
             v.render()
         end }),

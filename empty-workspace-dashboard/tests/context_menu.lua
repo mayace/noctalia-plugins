@@ -26,6 +26,11 @@ assert(request.items[3].badge == stickers.A and request.items[3].id == "move:2")
 assert(request.items[4].badge == stickers.B and request.items[4].id == "move:3")
 assert(menu.dock(entry, app, true) and request.context == entry.key and request.items[3].id == "unpin")
 local focus = request.items[5].id
+assert(request.items[7].id == "close" and request.items[7].label == "Close Window")
+assert(menu.dock({ key = entry.key, windows = {} }, app, true) and #request.items == 3)
+local second = { id = "9", app = "a", title = "Second", location = "B" }
+local pair = { key = entry.key, windows = { card, second } }
+assert(menu.dock(pair, app, true) and request.items[8].label == "Close All Windows (2)")
 -- Oversized requests must fall back without calling the native validator.
 layer.openContextMenu = function() error("invalid request reached host") end
 card.title = string.rep("x", 513)
@@ -42,6 +47,7 @@ local dock = assert(loadfile(root .. "dock.luau", "t", env))()
 local focused, toggled
 local windows = { focus = function(id) focused = id end }
 local view = { pins = { app }, allWindows = { group }, byId = { a = app }, profile = { pins = { "a" } },
+    controls = {}, interactive = function() return true end, refocus = function() end, render = function() end,
     togglePin = function(value) toggled = value end }
 dock.activate(view, windows, focus, entry.key)
 assert(focused == "7")
@@ -51,4 +57,36 @@ dock.activate(view, windows, "pin", entry.key)
 assert(not focused and not toggled)
 dock.activate(view, windows, "unpin", entry.key)
 assert(toggled == app)
+-- A native close must not target a replacement window, even with the same count.
+local closed = {}
+windows.closeMembers = function(members)
+    for _, member in ipairs(members) do table.insert(closed, member.id) end
+end
+local single = { key = entry.key, windows = { card } }
+view.controls.dockMenuEntry = single
+dock.activate(view, windows, "close", entry.key)
+assert(#closed == 0)
+group.cards = { card }
+view.controls.dockMenuEntry = single
+dock.activate(view, windows, "close", entry.key)
+assert(#closed == 1 and closed[1] == "7" and not view.controls.dockClose)
+
+-- The inline picker uses all outputs, not the current filter. Require confirmation
+-- even if a second window is on another output; reject changed membership.
+view.openWindows = { { cards = { card } } }
+view.allWindows = { { cards = { card } }, { cards = { second, { id = "10", app = "b" } } } }
+dock.activate(view, windows, "close", entry.key, pair)
+local pending = assert(view.controls.dockClose)
+assert(#closed == 1 and view.controls.dockGroup == entry.key)
+view.allWindows[2].cards[1] = { id = "11", app = "a" }
+dock.confirmClose(view, windows, pending)
+assert(#closed == 1 and not view.controls.dockClose)
+view.allWindows[2].cards[1] = second
+view.controls.dockMenuEntry = pair
+dock.activate(view, windows, "close", entry.key)
+pending = assert(view.controls.dockClose)
+view.allWindows = { { cards = { second, card } } }
+dock.confirmClose(view, windows, pending)
+dock.confirmClose(view, windows, pending)
+assert(#closed == 3 and closed[2] == "7" and closed[3] == "9")
 print("Context menu tests passed")

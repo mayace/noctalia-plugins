@@ -395,22 +395,30 @@ function usage.applicationCards(cards, expanded)
     return result
 end
 
+-- Compare window IDs independent of focus order. Dashboard scopes can contain other
+-- apps, so only compare cards matching appKey when it is supplied.
+function usage.sameWindowMembers(members, cards, appKey)
+    local remaining = {}
+    for _, member in ipairs(members) do
+        if not member.id or member.id == "" or remaining[member.id] then return false end
+        remaining[member.id] = true
+    end
+    for _, card in ipairs(cards) do
+        if not appKey or applicationKey(card) == appKey then
+            if not remaining[card.id] then return false end
+            remaining[card.id] = nil
+        end
+    end
+    return #members > 0 and not next(remaining)
+end
+
 -- Only authorize the original visible app group. Ordering may change, but not membership.
 function usage.confirmedGroup(groups, request)
     for _, group in ipairs(groups) do
         if group.scope == request.scope and group.scopeId == request.scopeId then
-            local remaining = {}
-            for _, member in ipairs(request.members) do
-                if not member.id or member.id == "" or remaining[member.id] then return nil end
-                remaining[member.id] = true
+            if request.id and #request.members > 1 and usage.sameWindowMembers(request.members, group.cards, request.id) then
+                return group
             end
-            for _, card in ipairs(group.cards) do
-                if applicationKey(card) == request.id then
-                    if not remaining[card.id] then return nil end
-                    remaining[card.id] = nil
-                end
-            end
-            if #request.members > 1 and not next(remaining) then return group end
             return nil
         end
     end
