@@ -20,7 +20,6 @@ end
 -- Mirror only controls currently available in the dashboard toolbar.
 function toolbar.guide(profile)
     local items = {}
-    if next(profile.stats) then table.insert(items, toolbar.helpLine("history-off", "Reset stats")) end
     table.insert(items, toolbar.helpLine("layout-grid", "Layout"))
     table.insert(items, toolbar.helpLine("palette", "Style"))
     table.insert(items, profile.maximized and toolbar.helpLine("minimize", "Restore") or toolbar.helpLine("maximize", "Maximize"))
@@ -78,33 +77,9 @@ function toolbar.header(v, search)
         end
         return bar(controls, v.dashboardStyle)
     end
-    if controlsState.confirming or v.layout == "compact" then
-        table.insert(controls, ui.label({
-            text = controlsState.confirming and "Clear usage statistics?" or "Applications", color = "on_surface", fontSize = 18,
-        }))
-    end
-    if v.layout == "compact" then table.insert(controls, ui.spacer({ flexGrow = 1 })) end
-    if controlsState.confirming then
-        table.insert(controls, ui.button({ text = "Cancel", controlSize = "sm", onClick = function()
-            controlsState.confirming = false
-            v.refocus()
-            v.render()
-        end }))
-        table.insert(controls, ui.button({ text = "Clear", variant = "destructive", controlSize = "sm", onClick = function()
-            controlsState.confirming = false
-            v.refocus()
-            noctalia.state.set("resetUsage", true)
-        end }))
-    elseif next(profile.stats) then
-        table.insert(controls, ui.button({
-            key = "reset", glyph = "history-off", variant = "ghost", controlSize = "sm",
-            tooltip = "Reset statistics",
-            onClick = function()
-                controlsState.showingHelp = false
-                controlsState.confirming = true
-                v.render()
-            end,
-        }))
+    if v.layout == "compact" then
+        table.insert(controls, ui.label({ text = "Applications", color = "on_surface", fontSize = 18 }))
+        table.insert(controls, ui.spacer({ flexGrow = 1 }))
     end
     local tooltip = profile.layout == v.layout and "Choose launcher layout"
         or "Choose launcher layout (using Compact because space is limited)"
@@ -112,7 +87,7 @@ function toolbar.header(v, search)
         key = "layout", glyph = "layout-grid", variant = "ghost", controlSize = "sm",
         tooltip = tooltip,
         onClick = function()
-            controlsState.confirming, controlsState.showingHelp = false, false
+            controlsState.showingHelp = false
             controlsState.choosingLayout = true
             v.render()
         end,
@@ -122,7 +97,6 @@ function toolbar.header(v, search)
             key = "dashboard-style", glyph = "palette", variant = "ghost", controlSize = "sm",
             tooltip = "Choose dashboard style",
             onClick = function()
-                controlsState.confirming = false
                 controlsState.showingHelp = false
                 controlsState.choosingStyle = true
                 v.render()
@@ -145,7 +119,6 @@ function toolbar.header(v, search)
             variant = controlsState.showingHelp and "primary" or "ghost",
             tooltip = controlsState.showingHelp and "Close dashboard help" or "Explain dashboard controls",
             onClick = function()
-                controlsState.confirming = false
                 controlsState.showingHelp = not controlsState.showingHelp
                 v.render()
             end,

@@ -76,17 +76,25 @@ assert(#closed == 1 and closed[1] == "7" and not view.controls.dockClose)
 view.openWindows = { { cards = { card } } }
 view.allWindows = { { cards = { card } }, { cards = { second, { id = "10", app = "b" } } } }
 dock.activate(view, windows, "close", entry.key, pair)
-local pending = assert(view.controls.dockClose)
+local canceled = assert(dock.confirmation(view, windows))
 assert(#closed == 1 and view.controls.dockGroup == entry.key)
+canceled.onCancel()
+assert(not dock.confirmation(view, windows) and not view.controls.dockGroup)
+dock.activate(view, windows, "close", entry.key, pair)
+local pending = assert(dock.confirmation(view, windows))
+-- Old dialog events cannot confirm or cancel a newer request for the same app.
+canceled.onConfirm()
+canceled.onCancel()
+assert(#closed == 1 and view.controls.dockClose)
 view.allWindows[2].cards[1] = { id = "11", app = "a" }
-dock.confirmClose(view, windows, pending)
+pending.onConfirm()
 assert(#closed == 1 and not view.controls.dockClose)
 view.allWindows[2].cards[1] = second
 view.controls.dockMenuEntry = pair
 dock.activate(view, windows, "close", entry.key)
-pending = assert(view.controls.dockClose)
+pending = assert(dock.confirmation(view, windows))
 view.allWindows = { { cards = { second, card } } }
-dock.confirmClose(view, windows, pending)
-dock.confirmClose(view, windows, pending)
+pending.onConfirm()
+pending.onConfirm()
 assert(#closed == 3 and closed[2] == "7" and closed[3] == "9")
 print("Context menu tests passed")

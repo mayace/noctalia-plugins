@@ -26,9 +26,21 @@ function apps.tile(v, app, key, icons, active)
     local large = v.largeTiles
     local width, corner = large and apps.largeWidth or (icons and 64 or 94), icons and 18 or 26
     local color = active and "on_primary" or "on_surface"
+    -- Reuse the left spacer so the icon and pin stay in place.
+    local left = ui.spacer({ width = corner, flexGrow = 0 })
+    local tooltip = app.name
+    local count = v.openingStickers and v.openingStickers[app.id]
+    if count then
+        tooltip = app.name .. " · Opened " .. count .. (count == 1 and " time" or " times")
+        left = ui.row({ width = corner, height = 17, radius = 9, align = "center", justify = "center",
+            fill = active and "on_primary" or "primary" }, {
+            ui.label({ text = count > 9999 and "9999+" or tostring(count), fontSize = count >= 1000 and 8 or 10,
+                fontWeight = "bold", color = active and "primary" or "on_primary" }),
+        })
+    end
     local content = {
         ui.row({ width = width, align = "start", justify = "space_between" }, {
-            ui.spacer({ width = corner, flexGrow = 0 }), v.appIcon(app, color, large and 60 or 28), apps.pinButton(v, app, corner, key, active),
+            left, v.appIcon(app, color, large and 60 or 28), apps.pinButton(v, app, corner, key, active),
         }),
     }
     -- Keep the large tile and pin targets unchanged when Overview hides names.
@@ -39,7 +51,7 @@ function apps.tile(v, app, key, icons, active)
         key = key, width = width, height = large and apps.largeHeight or (icons and 44 or 64),
         align = "center", justify = "center", gap = large and 8 or 4,
         radius = v.dashboardStyle.radius or 10, fill = active and "primary" or "surface/0",
-        tooltip = app.name, onHover = "onPinHover", onClick = function() v.launch(app) end,
+        tooltip = tooltip, onHover = "onPinHover", onClick = function() v.launch(app) end,
     }, content)
 end
 

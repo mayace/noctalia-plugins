@@ -112,4 +112,28 @@ assert(stableOrder() == "editor,chat")
 snapshot.windows = { browser, chat, editor }
 step("windows")
 assert(stableOrder() == "editor,chat,browser")
+-- A persisted confirmation must not erase new openings on startup or config reload.
+local writes = 0
+settings.reset_statistics = "RESET"
+api.pluginDataDir = function() return "/mock" end
+api.readFile = function() return "profile" end
+api.json = {
+    decode = function() return { pins = { "editor" }, stats = { editor = { count = 2, lastOpened = 1 } } } end,
+    encode = function() return "profile" end,
+}
+api.writeFile = function() writes = writes + 1 return true end
+api.notify = function() end
+assert(loadfile(root .. "service.luau", "t", env))()
+env.onConfigChanged()
+assert(state.profile.stats.editor.count == 2)
+settings.reset_statistics = "RES"
+env.onConfigChanged()
+assert(state.profile.stats.editor.count == 2)
+local before = writes
+settings.reset_statistics = "RESET"
+env.onConfigChanged()
+assert(not next(state.profile.stats) and state.profile.pins[1] == "editor" and writes == before + 1)
+state.profile.stats.editor = { count = 1, lastOpened = 3 }
+env.onConfigChanged()
+assert(state.profile.stats.editor.count == 1 and writes == before + 1)
 print("Persistence tests passed")

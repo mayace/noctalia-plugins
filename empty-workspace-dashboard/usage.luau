@@ -531,6 +531,15 @@ function usage.ranked(apps, stats, frequent, limit)
     return results
 end
 
+-- Rank the full catalog so search and pagination never promote other apps.
+function usage.openingStickers(apps, stats)
+    local counts = {}
+    for _, app in ipairs(usage.ranked(apps, stats, true, 10)) do
+        counts[app.id] = stats[app.id].count
+    end
+    return counts
+end
+
 function usage.sortedApps(apps, stats, mode)
     if mode == "name" or not next(stats) then return apps end
     local result = usage.ranked(apps, stats, mode == "frequent", #apps)

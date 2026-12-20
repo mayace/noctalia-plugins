@@ -15,6 +15,7 @@ local raw = path and noctalia.readFile(path)
 local profile = usage.restore(raw and noctalia.json.decode(raw))
 noctalia.state.set("profile", profile)
 
+-- Publish the profile and report whether it was written to disk.
 local function save()
     local data = noctalia.json.encode(profile)
     local saved = path and data and noctalia.writeFile(path, data)
@@ -22,6 +23,7 @@ local function save()
     if not saved then
         noctalia.notifyError("Application dashboard", "Could not save dashboard profile")
     end
+    return saved
 end
 
 noctalia.state.watch("setMaximized", function(maximized)
@@ -76,10 +78,20 @@ noctalia.state.watch("togglePin", function(id)
     save()
 end)
 
-noctalia.state.watch("resetUsage", function()
+-- Settings are persistent and read-only. Never replay a saved RESET on startup.
+local resetRequested = noctalia.getConfig("reset_statistics") == "RESET"
+
+-- Act only when the confirmation changes, not on unrelated settings edits.
+local function checkStatisticsReset()
+    local requested = noctalia.getConfig("reset_statistics") == "RESET"
+    if requested == resetRequested then return end
+    resetRequested = requested
+    if not requested then return end
     profile.stats = {}
-    save()
-end)
+    if save() then
+        noctalia.notify("Application dashboard", "Statistics cleared. You can now empty the Reset statistics field.")
+    end
+end
 
 local function observeWindows()
     if not tracking or not windows then return end
@@ -336,6 +348,7 @@ end
 local refreshVisibility
 -- Reset visibility state when Noctalia replaces the layer definitions.
 function onConfigChanged()
+    checkStatisticsReset()
     syncDefaults()
     local enabled = noctalia.getConfig("track_usage")
     if enabled ~= tracking then

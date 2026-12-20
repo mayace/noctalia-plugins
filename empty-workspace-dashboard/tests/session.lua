@@ -51,6 +51,12 @@ state.persistentViews = { active = "A", workspaces = { A = 1 } }
 local current, watches, dashboard = controller("A", "always", false)
 current().searchInput().onChange("App")
 current().controls.overviewScope = "workspace:7"
+-- The modal consumes dashboard shortcuts and Escape dismisses it without clearing search.
+current().controls.dockGroup, current().controls.dockClose = "desktop:one", { key = "desktop:one" }
+dashboard.onKey("Down", true)
+assert(current().controls.windowId == "first")
+dashboard.onKey("Escape", true)
+assert(not current().controls.dockClose and not current().controls.dockGroup and current().query == "App")
 dashboard.onKey("Down", true)
 current().controls.overviewApps = true
 current().render()

@@ -69,6 +69,13 @@ description_key = "settings.track_usage_description"
 default = false
 
 [[setting]]
+key = "reset_statistics"
+type = "string"
+label_key = "settings.reset_statistics"
+description_key = "settings.reset_statistics_description"
+default = ""
+
+[[setting]]
 key = "show_windows"
 type = "bool"
 label_key = "settings.show_windows"

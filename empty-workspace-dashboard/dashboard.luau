@@ -7,7 +7,7 @@ local windows = require("./windows.luau")
 local dock = require("./dock.luau")
 local launchpad = require("./launchpad.luau")
 local overview = require("./overview.luau")
-local controls = { confirming = false, choosingStyle = false, choosingLayout = false, showingHelp = false }
+local controls = { choosingStyle = false, choosingLayout = false, showingHelp = false }
 local profile = noctalia.state.get("profile") or usage.restore(nil)
 local BATCH_SIZE = 8
 local resultLimit = BATCH_SIZE
@@ -23,6 +23,7 @@ local scores
 local layout = "compact"
 local dashboardWidth, dashboardHeight = DASH_WIDTH, DASH_HEIGHT
 local pins, recent, frequent = {}, {}, {}
+local openingStickers = nil
 local catalog
 local byId = {}
 local matches = {}
@@ -100,7 +101,9 @@ local function updateSections()
     end
     recent = noctalia.getConfig("show_recent")
         and usage.ranked(apps, profile.stats, false, noctalia.getConfig("recent_limit")) or {}
-    frequent = noctalia.getConfig("show_frequent")
+    -- Overview uses its own fixed cutoff instead of the Dashboard card limit.
+    openingStickers = layout == "overview" and usage.openingStickers(apps, profile.stats) or nil
+    frequent = layout ~= "overview" and noctalia.getConfig("show_frequent")
         and usage.ranked(apps, profile.stats, true, noctalia.getConfig("frequent_limit")) or {}
 end
 
@@ -261,7 +264,7 @@ end
 
 -- Recreate the uncontrolled input without resetting the selected Overview scope.
 local function clearSearch()
-    controls.confirming, controls.windowId, controls.dockGroup = false, nil, nil
+    controls.windowId, controls.dockGroup = nil, nil
     query = ""
     refocus()
     filter()
@@ -288,6 +291,7 @@ local function view()
         catalog = catalog, byId = byId, matches = matches, selected = selected, resultLimit = resultLimit,
         query = query, scores = scores, pins = pins, hoveredPin = hoveredPin, recent = recent, frequent = frequent,
         allWindows = allWindows, openWindows = openWindows, failure = failure,
+        openingStickers = openingStickers,
         largeTiles = usesDock(), windowMatches = windowMatches, windowIndex = windowIndex, windowFilters = windowFilters,
         render = render, interactive = interactive, fail = fail, searchInput = searchInput, refocus = refocus,
         clearSearch = clearSearch,
@@ -321,15 +325,17 @@ end
 -- Keep the host layer and input lifecycle independent of the selected layout.
 render = function()
     if not visible then
+        controls.dockClose = nil
         layer.setNeedsFrameTick(false)
         layer.render(ui.spacer({ flexGrow = 1 }))
         return
     end
     lookups, pendingIcons = 0, false
     if layout ~= "dashboard" then controls.showingHelp = false end
-    if not usesDock() or controls.choosingLayout or controls.confirming or passive then
+    if not usesDock() or controls.choosingLayout or passive then
         controls.dockGroup = nil
     end
+    if not controls.dockGroup then controls.dockClose = nil end
     windowMatches, windowIndex, windowFilters = nil, nil, nil
     if layout == "overview" then
         local scope
@@ -348,7 +354,7 @@ render = function()
     saveSession()
     -- Never keep a window menu across focus loss, a different selection or a view change.
     if not windowMatches or controls.windowMenu ~= controls.windowId or passive or controls.dockGroup
-        or controls.choosingLayout or controls.confirming then
+        or controls.choosingLayout then
         controls.windowMenu = nil
     end
     local current = view()
@@ -378,8 +384,10 @@ end
 -- Dismiss transient controls before clearing the search.
 function onKey(chord, pressed, repeated)
     if not pressed or passive or not visible then return end
+    -- Only Escape may reach the underlying dashboard while a dock modal is open.
+    if controls.dockClose and chord ~= "Escape" then return end
     if chord == "Escape" and controls.dockGroup then
-        controls.dockGroup = nil
+        controls.dockGroup, controls.dockClose = nil, nil
         refocus()
         render()
         return
@@ -396,7 +404,7 @@ function onKey(chord, pressed, repeated)
     end
     if controls.showingHelp then
         if chord == "Escape" and not repeated then
-            controls.showingHelp, controls.confirming = false, false
+            controls.showingHelp = false
             render()
         end
         return
@@ -524,7 +532,7 @@ local function watchPersistentViews()
         local inactive = nextViews.active ~= outputName
         if workspace == id and passive == inactive and visible == (id ~= nil) then return end
         if workspace ~= nil and workspace ~= id then
-            controls.showingHelp, controls.choosingStyle, controls.confirming, controls.choosingLayout = false, false, false, false
+            controls.showingHelp, controls.choosingStyle, controls.choosingLayout = false, false, false
         end
         if inactive or workspace ~= id then
             hoveredPin, controls.dockGroup, controls.windowMenu = nil, nil, nil

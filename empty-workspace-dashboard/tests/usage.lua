@@ -36,6 +36,19 @@ assert(#recent == 2 and recent[1] == apps[1] and recent[2] == apps[2])
 local frequent = usage.ranked(apps, stats, true, 1)
 assert(#frequent == 1 and frequent[1] == apps[3])
 
+do
+    local installed, openings = {}, { removed = { count = 500, lastOpened = 1 } }
+    for i = 1, 11 do
+        local id = "app" .. i
+        installed[i] = { id = id }
+        openings[id] = { count = math.max(2, i), lastOpened = i }
+    end
+    local stickers = usage.openingStickers(installed, openings)
+    assert(not stickers.removed and not stickers.app1) -- app2 wins the tie by recency
+    for i = 2, 11 do assert(stickers[installed[i].id] == i) end
+    assert(next(usage.openingStickers(installed, {})) == nil)
+end
+
 local catalog = { { id = "first" }, apps[2], { id = "middle" }, apps[3] }
 local byRecent = usage.sortedApps(catalog, stats, "recent")
 assert(#byRecent == 4 and byRecent[1] == apps[2] and byRecent[2] == apps[3])

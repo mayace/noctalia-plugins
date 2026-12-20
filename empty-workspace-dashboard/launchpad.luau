@@ -5,6 +5,7 @@ local launchpad = { rowHeight = apps.largeHeight + apps.rowGap, tabHeight = 32 }
 local PAD, GAP = 24, 16
 local HEADER, FOOTER = 38, 18
 local dock = require("./dock.luau")
+local confirmation = require("./confirmation.luau")
 
 -- Match the large tile width and leave space for the scroll inset.
 function launchpad.gridColumns(width)
@@ -14,7 +15,7 @@ end
 
 -- Equal side slots keep search centered as sort buttons appear and disappear.
 local function header(v)
-    local wide = v.controls.choosingLayout or v.controls.confirming
+    local wide = v.controls.choosingLayout
     local side = math.max(180, math.floor((v.dashboardWidth - 2 * PAD - 440) / 2))
     local sort = {}
     if not v.windowMatches and noctalia.getConfig("show_all") and not wide then apps.addSortButtons(v, sort) end
@@ -28,9 +29,9 @@ end
 -- Overview's windowGrid receives the space left by the normal controls. Temporary
 -- menus shrink the scroll viewport without resizing cards under the pointer.
 function launchpad.panel(v, windows, switcher, windowGrid)
-    local content = { header(v) }
     local width = v.dashboardWidth - 2 * PAD
     local strip = dock.panel(v, windows, width)
+    local content = { header(v) }
     if switcher then table.insert(content, switcher) end
     if v.windowMatches then
         local height = v.dashboardHeight - 2 * PAD - HEADER - launchpad.tabHeight - FOOTER - 3 * GAP
@@ -46,7 +47,7 @@ function launchpad.panel(v, windows, switcher, windowGrid)
     elseif v.windowMatches then
         hint = "↑ ↓ Select   ·   Enter Focus   ·   Right-click Actions   ·   Esc Clear"
     end
-    if v.controls.dockGroup then
+    if v.controls.dockGroup and not v.controls.dockClose then
         hint = "Right-click the icon or choose Cancel to close"
     end
     table.insert(content, ui.row({ height = v.windowMatches and FOOTER or nil, align = "center", justify = "center" }, {
@@ -55,10 +56,11 @@ function launchpad.panel(v, windows, switcher, windowGrid)
             color = v.failure and "error" or "on_surface_variant", fontSize = 12, maxLines = 1,
         }),
     }))
-    return ui.column({
+    local panel = ui.column({
         width = v.dashboardWidth, height = v.dashboardHeight, padding = PAD, gap = GAP,
         fill = v.background, radius = v.profile.maximized and 0 or v.dashboardStyle.radius or 20,
     }, content)
+    return confirmation.wrap(panel, v.areas[v.outputName], dock.confirmation(v, windows))
 end
 
 return launchpad

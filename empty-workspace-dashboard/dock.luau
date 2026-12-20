@@ -75,18 +75,24 @@ function dock.confirmClose(v, windows, request)
     end
 end
 
+-- Build the dialog only after the dock has revalidated the pending window set.
+function dock.confirmation(v, windows)
+    local request = v.controls.dockClose
+    if not request then return nil end
+    local app = v.byId[request.app]
+    return {
+        title = app and app.name or request.fallback or "Close windows",
+        message = "Close all " .. #request.windows .. " windows across all monitors and workspaces?",
+        confirmLabel = "Close All",
+        onCancel = function()
+            if v.interactive() and v.controls.dockClose == request then dismiss(v) end
+        end,
+        onConfirm = function() dock.confirmClose(v, windows, request) end,
+    }
+end
+
 -- Use the same close action for the inline picker and native menu fallback.
 local function actions(v, windows, entry, app)
-    local request = v.controls.dockClose
-    if request then
-        return ui.row({ align = "center", gap = 10 }, {
-            ui.label({ text = "Close all " .. #request.windows .. " windows across all workspaces?" }),
-            ui.button({ key = "dock-close-cancel", text = "Cancel", controlSize = "sm",
-                onClick = function() dismiss(v) end }),
-            ui.button({ key = "dock-close-confirm", text = "Close All", variant = "destructive", controlSize = "sm",
-                onClick = function() dock.confirmClose(v, windows, request) end }),
-        })
-    end
     local items = {}
     if app then
         local pinned = table.find(v.profile.pins, app.id) ~= nil
@@ -130,7 +136,7 @@ local function popup(v, windows, entry, width)
         }),
         actions(v, windows, entry, app),
     }
-    if #entry.windows > 0 and not v.controls.dockClose then
+    if #entry.windows > 0 then
         table.insert(content, ui.box({ width = innerWidth, height = 1, fill = "on_surface/0.18" }))
         table.insert(content, windows.picker(entry.windows, innerWidth))
     end
@@ -234,6 +240,7 @@ function dock.panel(v, windows, width)
         or not usage.sameWindowMembers(request.windows, selected.windows)) then
         -- Dismiss rather than replacing confirmation with a different action under the pointer.
         v.controls.dockClose, selected = nil, nil
+        if v.interactive() then v.refocus() end
     end
     if not selected then v.controls.dockGroup = nil end
     local strip = ui.row({ height = dock.stripHeight, justify = "center", align = "center" }, {
@@ -241,7 +248,8 @@ function dock.panel(v, windows, width)
             fill = v.dashboardStyle.toolbar, radius = v.dashboardStyle.radius or 22,
             border = v.dashboardStyle.border, borderWidth = 1 }, items),
     })
-    if not selected then return strip end
+    -- Confirmation floats above the whole dashboard instead of occupying picker space.
+    if not selected or v.controls.dockClose then return strip end
     return ui.column({ key = "picker:" .. selected.key, gap = 8 }, {
         popup(v, windows, selected, width), strip,
     })
