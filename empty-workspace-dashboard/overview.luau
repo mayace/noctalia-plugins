@@ -99,6 +99,35 @@ local function markerColor(sticker)
     return sticker and sticker.fill or "primary"
 end
 
+-- Keep workspace markers inside the existing hit target and the filter selection behind any tint.
+local function markedWorkspace(props, children, sticker)
+    local style = noctalia.getConfig("overview_workspace_indicator_style") or "underline"
+    if style == "none" then return ui.row(props, children) end
+    local color = markerColor(sticker)
+    if props.fill == "primary" and color == "primary" then color = "on_primary" end
+    if style == "underline" or style == "dot" then
+        local dot = style == "dot"
+        return ui.column({ width = props.width, height = 32, align = "center", gap = dot and -7 or -5 }, {
+            ui.row(props, children),
+            ui.row({ width = dot and 5 or props.width - 14, height = dot and 5 or 3,
+                radius = dot and 3 or 2, fill = color }, {}),
+        })
+    end
+    if style == "border" or style == "border_tint" then
+        props.border, props.borderWidth = color, 2
+    end
+    if style == "tint" or style == "border_tint" then
+        local base = props.fill
+        props.fill = color .. (color:sub(1, 1) == "#" and "40" or "/0.25")
+        if base then
+            return ui.column({ width = props.width, height = 32, radius = props.radius, fill = base }, {
+                ui.row(props, children),
+            })
+        end
+    end
+    return ui.row(props, children)
+end
+
 -- Look up monitor colors in stickers without giving workspace buttons a monitor fill.
 local function scopeButton(v, windows, filter, stickers, counts)
     local space, output = filter.space, filter.output
@@ -125,16 +154,10 @@ local function scopeButton(v, windows, filter, stickers, counts)
             ui.label({ text = count, fontSize = 10, fontWeight = "bold", color = color }),
         }))
     end
-    local visual = ui.row({ width = size, height = 32, radius = 10, gap = 4, align = "center",
-        justify = "center", fill = active and "primary" or (sticker and sticker.fill) }, children)
-    if space and space.active then
-        -- Overlay the underline inside the existing click and drop target.
-        local fill = markerColor(stickers and stickers[space.output])
-        if active and fill == "primary" then fill = "on_primary" end
-        visual = ui.column({ width = size, height = 32, align = "center", gap = -5 }, {
-            visual, ui.row({ width = size - 14, height = 3, radius = 2, fill = fill }, {}),
-        })
-    end
+    local props = { width = size, height = 32, radius = 10, gap = 4, align = "center",
+        justify = "center", fill = active and "primary" or (sticker and sticker.fill) }
+    local visual = space and space.active and markedWorkspace(props, children, stickers and stickers[space.output])
+        or ui.row(props, children)
     local button = ui.column({ width = size, height = 32, gap = -32 }, {
         visual, ui.button({ key = "filter:" .. filter.key, width = size, height = 32,
             tooltip = tooltip, variant = "ghost", onClick = function() selectScope(v, filter.key) end }),

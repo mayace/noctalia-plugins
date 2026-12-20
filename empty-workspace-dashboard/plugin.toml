@@ -167,6 +167,21 @@ default = true
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
+key = "overview_workspace_indicator_style"
+type = "select"
+label_key = "settings.overview_workspace_indicator_style"
+default = "underline"
+options = [
+    { value = "underline", label_key = "settings.indicator_underline" },
+    { value = "border", label_key = "settings.indicator_border" },
+    { value = "dot", label_key = "settings.indicator_dot" },
+    { value = "tint", label_key = "settings.indicator_tint" },
+    { value = "border_tint", label_key = "settings.indicator_border_tint" },
+    { value = "none", label_key = "settings.indicator_none" },
+]
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
 key = "overview_indicator_color"
 type = "select"
 label_key = "settings.overview_indicator_color"
