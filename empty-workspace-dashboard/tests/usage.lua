@@ -370,8 +370,20 @@ do
     local expanded = usage.applicationCards(sorted, { ["desktop:b"] = true })
     assert(expanded[1].app == "b" and expanded[2].id == "5" and expanded[3].id == "2")
     assert(usage.restore({ windowSort = chain }).windowSort == chain)
+    local prefs = usage.restore({ windowSort = "title", overviewWindowSort = chain })
+    assert(prefs.windowSort == "title" and prefs.overviewWindowSort == chain)
+    assert(usage.restore({ overviewWindowSort = "stable" }).overviewWindowSort == "stable")
+    assert(usage.restore({ overviewWindowSort = "stable,title" }).overviewWindowSort == "default")
+    local groups = { { cards = source } }
+    local ordered, selected = usage.overviewSelection(groups, groups, false, "1", "all", chain, catalog)
+    assert(ordered[1].id == "5" and selected == 5 and ordered[selected].id == "1")
+    assert(source[1].id == "1" and source[5].id == "5")
+    local subset = { { cards = { source[1], source[5] } } }
+    ordered, selected = usage.overviewSelection(groups, subset, false, "2", "all", "title", catalog)
+    assert(selected == 1 and ordered[1].id == "5")
     for _, invalid in ipairs({ "", "application,monitor,application", "title,default", "monitor,", ",title", "title,,workspace" }) do
         assert(usage.restore({ windowSort = invalid }).windowSort == "default")
+        assert(usage.restore({ overviewWindowSort = invalid }).overviewWindowSort == "default")
     end
     local grouped = usage.applicationCards(usage.sortedWindows(source, "title", catalog), { ["desktop:a"] = true })
     assert(grouped[1].app == "a" and grouped[2].id == "3" and grouped[3].id == "1")

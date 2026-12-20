@@ -1,5 +1,6 @@
 local launchpad = require("./launchpad.luau")
 local usage = require("./usage.luau")
+local sort = require("./window_sort.luau")
 local overview = {}
 local GAP, CAPTION, SIDEBAR = 12, 66, 192
 local modes = {
@@ -31,6 +32,25 @@ local function switcher(v)
         })
     end
     local actions = {}
+    if v.windowMatches then
+        local chain = v.profile.overviewWindowSort or "default"
+        local button = sort.button(chain, v.controls.overviewSorting, function()
+            v.controls.overviewSorting = not v.controls.overviewSorting
+            v.refocus()
+            v.render()
+        end)
+        if v.controls.overviewSorting then
+            -- Replace the tabs so adding priorities never resizes the grid.
+            return ui.row({ height = launchpad.tabHeight, align = "center", justify = "center", gap = 6 }, {
+                sort.menu(chain, function(value)
+                    v.refocus()
+                    noctalia.state.set("setOverviewWindowSort", value)
+                end, true),
+                button,
+            })
+        end
+        table.insert(actions, button)
+    end
     if v.windowMatches and #v.windowFilters > 1 then
         local mode = modes[navigationMode(v)]
         table.insert(actions, ui.button({
@@ -55,7 +75,7 @@ local function switcher(v)
         end,
     }))
     -- Equal side widths keep the tabs centered even when navigation is hidden.
-    local side = 2 * launchpad.tabHeight + 6
+    local side = #actions * launchpad.tabHeight + (#actions - 1) * 6
     return ui.row({ height = launchpad.tabHeight, align = "center" }, {
         ui.spacer({ width = side, flexGrow = 0 }),
         ui.row({ flexGrow = 1, gap = 6, justify = "center", align = "center" }, {

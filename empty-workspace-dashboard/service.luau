@@ -42,6 +42,12 @@ noctalia.state.watch("setWindowSort", function(chain)
     save()
 end)
 
+noctalia.state.watch("setOverviewWindowSort", function(chain)
+    if chain == profile.overviewWindowSort or not usage.validOverviewSort(chain) then return end
+    profile.overviewWindowSort = chain
+    save()
+end)
+
 noctalia.state.watch("setOverviewIconsOnly", function(enabled)
     if type(enabled) ~= "boolean" then return end
     profile.overviewIconsOnly = enabled
@@ -114,6 +120,21 @@ end
 syncDefaults()
 
 local movesEnabled = compositor.checkMoves == nil
+local firstSeen, sequence = {}, 0
+
+-- Track complete snapshots even while Overview is hidden. Dropped IDs lose their rank.
+local function trackWindowOrder()
+    local current = {}
+    for _, window in ipairs(windows) do
+        local rank = firstSeen[window.id]
+        if not rank then
+            sequence = sequence + 1
+            rank = sequence
+        end
+        current[window.id] = rank
+    end
+    firstSeen = current
+end
 
 -- Share the current window groups and available Flat view destinations.
 -- Overview and Dashboard's flat view can move individual windows. The dock stays focus-only.
@@ -125,6 +146,7 @@ local function publishWindows()
     local groups = usage.windowGroups(cards, layout)
     -- Filters work even without move support and include empty drop destinations.
     if profile.layout == "overview" and groups[1] then
+        for _, card in ipairs(cards) do card.firstSeen = firstSeen[card.id] end
         groups[1].spaces = usage.moveTargets(workspaces, true)
     end
     if (profile.layout == "dashboard" or profile.layout == "overview") and layout == "flat" and groups[1] and movesEnabled then
@@ -336,7 +358,10 @@ update, refreshVisibility = compositor.subscribe(function(state, event)
     if event == "reset" then live = nil end
     local firstWindows = not windows and state.windows
     workspaces, windows, layers = state.workspaces, state.windows, state.layers
-    if event == "windows" or firstWindows then observeWindows() end
+    if event == "windows" or firstWindows then
+        if windows then trackWindowOrder() end
+        observeWindows()
+    end
     if event ~= "layers" then publishWindows() end
     reconcile()
 end)

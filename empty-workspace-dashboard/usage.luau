@@ -50,6 +50,11 @@ function usage.windowSortLevels(value, includeDefaults)
     return levels
 end
 
+-- Stable is a standalone order, never a level in a sort chain.
+function usage.validOverviewSort(chain)
+    return chain == "stable" or usage.windowSortLevels(chain) ~= nil
+end
+
 -- The service and saved profile must accept the same launcher layouts.
 function usage.validLayout(value)
     return value == "compact" or value == "dashboard" or value == "launchpad" or value == "overview"
@@ -64,6 +69,7 @@ end
 -- Restore supported preferences and discard unknown or malformed values.
 function usage.restore(saved)
     local profile = { pins = {}, stats = {}, layout = "compact", maximized = false, appSort = "name", windowSort = "default" }
+    profile.overviewWindowSort = "default"
     profile.outputGrouping, profile.workspaceGrouping = {}, {}
     if type(saved) ~= "table" then return profile end
     for key in pairs(choices) do
@@ -84,6 +90,7 @@ function usage.restore(saved)
     end
     if usage.validAppSort(saved.appSort) then profile.appSort = saved.appSort end
     if usage.windowSortLevels(saved.windowSort) then profile.windowSort = saved.windowSort end
+    if usage.validOverviewSort(saved.overviewWindowSort) then profile.overviewWindowSort = saved.overviewWindowSort end
     profile.overviewIconsOnly = saved.overviewIconsOnly == true
     profile.appIconsOnly = saved.appIconsOnly == true
     profile.pinIconsOnly = saved.pinIconsOnly == true
@@ -223,7 +230,8 @@ end
 -- Count search matches before applying the optional scope. Workspace IDs survive
 -- renumbering and distinguish equal indices on different monitors. A nil list
 -- selects Apps; zero results within a scope must keep Windows active.
-function usage.overviewSelection(allGroups, filteredGroups, showApps, selectedId, scope)
+-- Apply the optional sort chain with the byId app catalog before restoring selection.
+function usage.overviewSelection(allGroups, filteredGroups, showApps, selectedId, scope, chain, byId)
     if showApps or #allGroups == 0 then return nil, nil end
     local all = { key = "all", count = 0 }
     local filters, outputs, workspaces = { all }, {}, {}
@@ -251,9 +259,12 @@ function usage.overviewSelection(allGroups, filteredGroups, showApps, selectedId
             if ws then ws.count = ws.count + 1 end
             if active == all or active == output or active == ws then
                 table.insert(cards, card)
-                if card.id == selectedId then index = #cards end
             end
         end
+    end
+    cards = usage.sortedWindows(cards, chain or "default", byId)
+    for i, card in ipairs(cards) do
+        if card.id == selectedId then index = i; break end
     end
     return cards, index, filters, active.key
 end
@@ -308,10 +319,19 @@ function usage.setGrouping(profile, default, scope, id, enabled)
     return true
 end
 
--- Sort one Dashboard section without changing the shared compositor list.
--- chain lists keys in priority order; byId supplies desktop display names.
+-- Sort a view's cards without changing the shared compositor list.
+-- chain is a standalone mode or ordered keys; byId supplies desktop display names.
 function usage.sortedWindows(cards, chain, byId)
     if chain == "default" or #cards < 2 then return cards end
+    if chain == "stable" then
+        local sorted = {}
+        for i, card in ipairs(cards) do
+            if not card.firstSeen then return cards end
+            sorted[i] = card
+        end
+        table.sort(sorted, function(a, b) return a.firstSeen < b.firstSeen end)
+        return sorted
+    end
     local levels = usage.windowSortLevels(chain, true)
     if not levels then return cards end
     local sorted, keys = {}, {}

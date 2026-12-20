@@ -84,6 +84,10 @@ Use the **Windows** and **Apps** buttons below search to switch views. Hover ove
 
 In **Overview → Windows**, an underline marks the workspace currently displayed on each monitor. A matching dot marks windows on that workspace, even if another window covers them. **Active window indicator position** places the dot beside **WS** (default), at the top left or at the top right of each card. Turn on **Show “Active” text** to add a label. The top-right indicator stays in place when the close button appears over it. Set **Visible workspace indicator color** to **Monitor color** (default) to match each monitor badge when available, or **Active green** for green underlines and dots on every monitor. This leaves the badges, selected filter and keyboard selection unchanged.
 
+In **Overview → Windows**, click the **sort button** to the right of the tabs. Choose up to four levels in priority order, for example **Monitor → Workspace → Application → Window title**. Click a numbered level to remove it. The same tie-breakers as Dashboard apply. **Reset** restores compositor order (most recently focused first on Umbriel). Click the sort button again to close the menu.
+
+Choose **Stable** instead of a sort chain to keep windows in first-seen order. New windows appear at the end and closed windows leave no gaps. Focus changes, workspace moves and searches do not change the underlying order. Overview saves its sort choice independently of Dashboard, Apps and the dock. The first-seen order starts fresh when the plugin service restarts.
+
 **Overview visible rows** targets **3** full rows before scrolling. Choose **1–6** in plugin settings, or **0** for Auto. The grid uses fewer rows when space is tight or there are fewer matches. It accounts for the dock and navigation layout; temporary menus can cover part of the grid without resizing cards.
 
 When the Overview window grid is empty, **Show all windows** resets the monitor or workspace filter without clearing your search. **Clear search** keeps the selected monitor or workspace. Both actions appear when both filters apply.

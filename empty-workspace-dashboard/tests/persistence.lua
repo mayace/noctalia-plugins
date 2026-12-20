@@ -85,4 +85,31 @@ assert(#group.spaces == 3 and group.spaces[3].workspace == 4)
 state.profile.layout = "launchpad"
 step("windows")
 assert(state.openWindows[1].targets == nil and state.openWindows[1].spaces == nil)
+-- A new window can arrive while another layout is active. Focus order still drives the dock.
+local usage = dofile(root .. "usage.luau")
+local editor = snapshot.windows[1]
+local browser = { id = "browser", workspace = b.id, title = "Browser" }
+snapshot.windows = { browser, editor }
+step("windows")
+state.profile.layout = "overview"
+local chat = { id = "chat", workspace = b.id, title = "Chat" }
+snapshot.windows = { chat, browser, editor }
+step("windows")
+local function stableOrder()
+    local cards = usage.sortedWindows(state.openWindows[1].cards, "stable")
+    local ids = {}
+    for i, card in ipairs(cards) do ids[i] = card.id end
+    return table.concat(ids, ",")
+end
+assert(stableOrder() == "editor,browser,chat" and state.openWindows[1].cards[1].id == "chat")
+editor.title, editor.workspace = "Changed", b.id
+snapshot.windows = { browser, chat, editor }
+step("windows")
+assert(stableOrder() == "editor,browser,chat")
+snapshot.windows = { chat, editor }
+step("windows")
+assert(stableOrder() == "editor,chat")
+snapshot.windows = { browser, chat, editor }
+step("windows")
+assert(stableOrder() == "editor,chat,browser")
 print("Persistence tests passed")

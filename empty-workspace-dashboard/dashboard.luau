@@ -334,12 +334,16 @@ render = function()
     if layout == "overview" then
         local scope
         windowMatches, windowIndex, windowFilters, scope = usage.overviewSelection(
-            allWindows, openWindows, controls.overviewApps, controls.windowId, controls.overviewScope)
+            allWindows, openWindows, controls.overviewApps, controls.windowId, controls.overviewScope,
+            profile.overviewWindowSort, byId)
         if windowMatches then
             controls.overviewScope = scope
             local card = windowMatches[windowIndex]
             controls.windowId = card and card.id
         end
+    end
+    if not windowMatches or passive or controls.windowMenu or controls.choosingLayout then
+        controls.overviewSorting = false
     end
     saveSession()
     -- Never keep a window menu across focus loss, a different selection or a view change.
@@ -376,6 +380,12 @@ function onKey(chord, pressed, repeated)
     if not pressed or passive or not visible then return end
     if chord == "Escape" and controls.dockGroup then
         controls.dockGroup = nil
+        refocus()
+        render()
+        return
+    end
+    if chord == "Escape" and controls.overviewSorting then
+        controls.overviewSorting = false
         refocus()
         render()
         return
