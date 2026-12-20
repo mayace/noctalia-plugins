@@ -244,19 +244,17 @@ end
 
 local previewPaths, previewIds, requested = {}, {}, ""
 
-local hoverId, hoverDeadline, hoverCard, overClose
+local hoverId, hoverDeadline, hoverCard, hoverKey
 
--- The card and its corner share a preview, but only the corner highlights red.
+-- Share the preview across card actions, but ignore late leave events from a sibling.
 local function onWindowHover(state, key)
-    local close = key:sub(1, 6) == "close:"
-    local id = close and key:sub(7) or key
+    local id = key:match("^close:(.+)$") or key:match("^move%-here:(.+)$") or key
     if state == "true" then
-        if not v.interactive() or draggingId or (hoverId == id and overClose == close) then return end
-        -- Overview already has large tiles and only needs hover for the close corner.
+        if not v.interactive() or draggingId or hoverKey == key then return end
         if hoverId ~= id then hoverDeadline = v.dashboard and hoverEnabled and (noctalia.nowMs() + 300) or nil end
-        hoverId, overClose = id, close
-    elseif hoverId == id and overClose == close then
-        hoverId, hoverDeadline, overClose = nil, nil, nil
+        hoverId, hoverKey = id, key
+    elseif hoverKey == key then
+        hoverId, hoverDeadline, hoverKey = nil, nil, nil
     else
         return
     end
@@ -276,16 +274,31 @@ local function closeWindow(id)
     if command then windowAction(command, "close") end
 end
 
--- Keep the corner outside the drag source. Groups pass a scoped request instead of closing directly.
-local function withCloseButton(body, id, width, height, request)
+-- Reject stale clicks if focus moved to a different workspace while hovering.
+local function moveHereButton(id, workspace)
+    local key = "move-here:" .. id
+    return ui.row({
+        key = key, width = 20, height = 20, radius = v.dashboardStyle.radius or 10,
+        align = "center", justify = "center", fill = "surface", tooltip = "Move here",
+        onHover = "onWindowHover",
+        onClick = function()
+            if hoverKey ~= key or not v.interactive() or draggingId or not v.windowMatches then return end
+            if usage.moveHereWorkspace(v.openWindows[1], id) == workspace then moveWindow(id, workspace) end
+        end,
+    }, { ui.glyph({ name = "arrow-bar-to-down", size = 16, color = hoverKey == key and "primary" or "on_surface" }) })
+end
+
+-- Keep actions outside the drag source. Dashboard groups pass a scoped close request.
+local function withCardActions(body, id, width, height, request)
     local children = { body }
     if hoverId == id and not draggingId then
-        table.insert(children, ui.row({
+        local overClose = hoverKey == "close:" .. id
+        local close = ui.row({
             key = "close:" .. id, width = 20, height = 20, radius = v.dashboardStyle.radius or 10,
             align = "center", justify = "center", fill = "surface", tooltip = request and request.prompt or "Close window",
             onHover = "onWindowHover",
             onClick = function()
-                if hoverId ~= id or not overClose or not v.interactive() or draggingId then return end
+                if hoverKey ~= "close:" .. id or not v.interactive() or draggingId then return end
                 if request then
                     pendingClose = request
                     choosingSort = false
@@ -294,7 +307,15 @@ local function withCloseButton(body, id, width, height, request)
                     closeWindow(id)
                 end
             end,
-        }, { ui.glyph({ name = "x", size = 16, color = overClose and "error" or "on_surface" }) }))
+        }, { ui.glyph({ name = "x", size = 16, color = overClose and "error" or "on_surface" }) })
+        local workspace = v.windowMatches and usage.moveHereWorkspace(v.openWindows[1], id)
+        if workspace then
+            table.insert(children, ui.row({ height = 20, width = 44, gap = 4 }, {
+                moveHereButton(id, workspace), close,
+            }))
+        else
+            table.insert(children, close)
+        end
     end
     return ui.column({ key = "card:" .. id, width = width, height = height, gap = -height, align = "end" }, children)
 end
@@ -401,7 +422,7 @@ function windows.overviewCard(card, visual, width, height, tooltip)
         input.variant = "ghost"
         body = ui.column({ width = width, height = height, gap = -height }, { visual, ui.button(input) })
     end
-    body = withCloseButton(body, id, width, height)
+    body = withCardActions(body, id, width, height)
     if grip then return withGrip(body, input, "Drag to a workspace") end
     return body
 end
@@ -623,7 +644,7 @@ local function appendWindowCards(rows, group, columns, width, style, rowHeight, 
             for key, value in pairs(input) do card[key] = value end
             body = window.members and not open and stackedGroup(card, content) or ui.row(card, content)
         end
-        if canHover then body = withCloseButton(body, cardId, bodyWidth, input.height, request) end
+        if canHover then body = withCardActions(body, cardId, bodyWidth, input.height, request) end
         if grip then body = withGrip(body, input, "Drag to a destination in Open windows") end
         table.insert(cells, body)
         if #cells == columns or index == #cards then
@@ -794,7 +815,7 @@ end
 -- Release old captures on layout changes, even if no window section was built.
 function windows.finish()
     -- Revalidate against the rendered cards after filtering, grouping or entering Help.
-    if not hoverCard then hoverId, hoverDeadline, overClose = nil, nil, nil end
+    if not hoverCard then hoverId, hoverDeadline, hoverKey = nil, nil, nil end
     local showHover = v.dashboard and hoverEnabled and hoverCard and not hoverCard.members and not hoverDeadline
     if showHover and windowStyle() ~= "preview" then previewIds = { hoverId } end
     -- Only request snapshots for individual cards, never for collapsed groups or Help.
@@ -861,7 +882,7 @@ end
 function windows.reset(workspaceChanged)
     if workspaceChanged then expanded = {} end
     movingId, draggingId, pendingClose, choosingSort = nil, nil, nil, false
-    hoverId, hoverDeadline, overClose, previewPaths, requested = nil, nil, nil, {}, ""
+    hoverId, hoverDeadline, hoverKey, previewPaths, requested = nil, nil, nil, {}, ""
 end
 
 return windows

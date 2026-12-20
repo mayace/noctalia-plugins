@@ -170,6 +170,16 @@ function usage.moveDestination(group, id, workspace, includeInactive)
     return nil
 end
 
+-- Only offer the focused destination when the window can actually move there.
+function usage.moveHereWorkspace(group, id)
+    for _, target in ipairs(group and group.targets or {}) do
+        if target.focused and usage.moveDestination(group, id, target.workspace) then
+            return target.workspace
+        end
+    end
+    return nil
+end
+
 -- Resolve window identities and workspace metadata for the dashboard.
 function usage.windowCards(windows, workspaces, identities)
     local spaces, cards = {}, {}

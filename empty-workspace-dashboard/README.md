@@ -100,7 +100,7 @@ In **Windows**, click the navigation icon to the left of the display toggle to c
 
 - **Capsules** (default) groups each monitor with its workspaces above the grid.
 - **Hierarchical** shows monitors first and the selected monitor’s workspaces underneath. A single monitor shows its workspaces immediately. During a window drag, all monitor groups become available.
-- **Sidebar** stacks monitor groups in a scrollable column to the left of the grid.
+- **Sidebar** stacks monitor groups in a scrollable column to the left of the grid. Each monitor heading is centered above three equal-width workspace columns. Partial rows start on the left.
 
 The choice persists across restarts. Changing **Default Overview navigation** in plugin settings clears the in-panel override.
 
@@ -110,7 +110,7 @@ Counts reflect your search across all workspaces, before the selected filter. Em
 
 - Hover over a card and click **×** to request a normal close. The app can still ask you to save.
 - Right-click a card for **Focus** and **Close window**. The inline fallback temporarily replaces the Windows/Apps tabs. Choose **Cancel**, right-click the same card again or press **Esc** (with shortcut support) to dismiss it without clearing your search.
-- On Niri or a compatible Umbriel build, eligible cards also offer **Move here** and **Move to** another monitor’s active workspace. The current workspace is omitted. Moving a window here hides Overview because the workspace is no longer empty. Application grouping remains in Dashboard.
+- On Niri or a compatible Umbriel build, hover over a movable card and click the **Move here** down-arrow beside **×** to bring the window to the dashboard’s workspace. Right-click for **Move here** or **Move to** another monitor’s active workspace. The current workspace is omitted. Moving a window here hides Overview because the workspace is no longer empty. Application grouping remains in Dashboard.
 
 The **Launchpad and Overview dock** keeps pins in their saved order and shows other running apps after a divider. Search filters the grid, not the dock. Use the arrows to page through long lists.
 
@@ -238,7 +238,7 @@ The service stores layout, style, app sort order, maximize and global, monitor a
 
 ## Optional middle-click support
 
-The right-click menu works without a patch. Stock Noctalia v5.7.0 and the keyboard-only patch do not expose middle-click on `ui.button`. The optional [Noctalia patch](patches/noctalia-button-middle-click.patch) adds the callback and a capability flag. It targets the custom Noctalia checkout at `38a6d909a`, not the plugin. From this plugin repository’s root, set `NOCTALIA_SRC` to that checkout, then run:
+The right-click menu works without a patch. Stock Noctalia v5.7.0 and the keyboard-only patch do not expose middle-click on `ui.button`. The optional [Noctalia patch](patches/noctalia-button-middle-click.patch) adds the callback and a capability flag. It targets the custom Noctalia checkout at `53032288d`, not the plugin. Skip it if the host already exposes `noctalia.layer.supportsButtonMiddleClick`. From this plugin repository’s root, set `NOCTALIA_SRC` to that checkout, then run:
 
 ```sh
 patch="$PWD/empty-workspace-dashboard/patches/noctalia-button-middle-click.patch"

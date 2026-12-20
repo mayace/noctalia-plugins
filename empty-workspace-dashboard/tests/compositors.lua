@@ -187,6 +187,15 @@ for i = 2, #eligible do assert(not eligible[i].movable) end
 -- Resolve drops by stable IDs even if workspace indices change during the drag.
 local destination = { workspace = "v", output = "DP-2", index = 2 }
 local group = { cards = eligible, targets = { destination, { workspace = "u" } } }
+-- Move here must follow focus and reject unsupported, closed or already-local windows.
+assert(not usage.moveHereWorkspace(group, "a"))
+destination.focused = true
+assert(usage.moveHereWorkspace(group, "a") == "v")
+assert(not usage.moveHereWorkspace(group, "b"))
+assert(not usage.moveHereWorkspace(group, "closed"))
+assert(not usage.moveHereWorkspace({ cards = eligible }, "a"))
+destination.focused, group.targets[2].focused = false, true
+assert(not usage.moveHereWorkspace(group, "a"))
 destination.index = 3
 assert(usage.moveDestination(group, "a", "v").index == 3)
 assert(not usage.moveDestination(group, "a", "u")) -- already there

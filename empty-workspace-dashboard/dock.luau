@@ -113,10 +113,10 @@ local function item(v, windows, entry)
         styles.countedIcon(v.appIcon(app, "on_surface", 42), 42, count),
         ui.box({ width = 5, height = 5, radius = 3, fill = count > 0 and "primary" or "surface/0" }),
     })
-    -- Only a button receives secondary clicks on stock Noctalia. Overlay a single
-    -- transparent hit target so the icon, badge and indicator share one tab stop.
+    -- Noctalia hit-tests the topmost child. Keep the button above the icon and
+    -- limit its opacity so the hover fill doesn't obscure the icon or badges.
     local input = {
-        key = "dock:" .. entry.key, width = 50, height = 54, variant = "ghost", tooltip = tooltip,
+        key = "dock:" .. entry.key, width = 50, height = 54, variant = "ghost", opacity = 0.20, tooltip = tooltip,
         onClick = function()
             if not v.interactive() then return end
             if count > 1 then

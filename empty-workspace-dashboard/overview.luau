@@ -128,8 +128,9 @@ local function markedWorkspace(props, children, sticker)
     return ui.row(props, children)
 end
 
--- Look up monitor colors in stickers without giving workspace buttons a monitor fill.
-local function scopeButton(v, windows, filter, stickers, counts)
+-- A fixed cell width keeps sidebar workspace labels, click targets and drop zones aligned.
+-- Other filters size themselves to the label and optional count.
+local function scopeButton(v, windows, filter, stickers, counts, cellWidth)
     local space, output = filter.space, filter.output
     local sticker = stickers and stickers[output]
     local active = v.controls.overviewScope == filter.key
@@ -149,18 +150,19 @@ local function scopeButton(v, windows, filter, stickers, counts)
     if counts and (not space or filter.count > 0) then
         local count = tostring(filter.count)
         size += 14 + 7 * #count
-        table.insert(children, ui.row({ height = 16, paddingH = 4, radius = 8, align = "center",
+        table.insert(children, ui.row({ height = 16, paddingH = cellWidth and 3 or 4, radius = 8, align = "center",
             fill = active and "on_primary/0.18" or (sticker and "#FFFFFF33" or "on_surface/0.12") }, {
             ui.label({ text = count, fontSize = 10, fontWeight = "bold", color = color }),
         }))
     end
-    local props = { width = size, height = 32, radius = 10, gap = 4, align = "center",
+    size = cellWidth or size
+    local props = { width = size, height = 32, radius = 10, gap = cellWidth and 2 or 4, align = "center",
         justify = "center", fill = active and "primary" or (sticker and sticker.fill) }
     local visual = space and space.active and markedWorkspace(props, children, stickers and stickers[space.output])
         or ui.row(props, children)
     local button = ui.column({ width = size, height = 32, gap = -32 }, {
         visual, ui.button({ key = "filter:" .. filter.key, width = size, height = 32,
-            tooltip = tooltip, variant = "ghost", onClick = function() selectScope(v, filter.key) end }),
+            tooltip = tooltip, variant = "ghost", opacity = 0.20, onClick = function() selectScope(v, filter.key) end }),
     })
     return space and windows.workspaceTarget(space, button, size) or button, size
 end
@@ -175,15 +177,21 @@ local function navigation(v, windows, width, stickers, mode)
     local groups = usage.navigationGroups(v.windowFilters, v.controls.overviewScope, mode, dragging)
     local counts = noctalia.getConfig("show_window_counts")
     local available = (sidebar and SIDEBAR or width) - 8
+    -- Subtract capsule padding and two gaps before splitting the rail into three columns.
+    local innerWidth = available - 12
+    local cellWidth = sidebar and math.floor((innerWidth - 2 * 4) / 3) or nil
     local rows, capsules, used, rowHeight = {}, {}, 0, 0
     local lines, buttons, lineWidth, widest = {}, {}, 0, 0
+    local gridRow = false
     -- Leave the scrollbar inset free even when a capsule fills the row.
     local function finishRow()
         table.insert(rows, ui.row({ height = rowHeight, align = "center", justify = "center", gap = 8 }, capsules))
         capsules, used, rowHeight = {}, 0, 0
     end
+    -- Only workspace rows use the grid; All and monitor headings stay centered.
     local function finishLine()
-        table.insert(lines, ui.row({ height = 32, justify = "center", gap = 4 }, buttons))
+        table.insert(lines, ui.row({ width = sidebar and innerWidth or nil, height = 32,
+            justify = gridRow and "start" or "center", gap = 4 }, buttons))
         widest = math.max(widest, lineWidth - 4)
         buttons, lineWidth = {}, 0
     end
@@ -199,9 +207,10 @@ local function navigation(v, windows, width, stickers, mode)
     end
     for _, group in ipairs(groups) do
         for index, filter in ipairs(group) do
-            local button, size = scopeButton(v, windows, filter, stickers, counts)
+            local button, size = scopeButton(v, windows, filter, stickers, counts, filter.space and cellWidth)
             local belowMonitor = sidebar and index == 2 and group[1].output
-            if belowMonitor or lineWidth + size > available - 12 then finishLine() end
+            if belowMonitor or lineWidth + size > innerWidth then finishLine() end
+            gridRow = sidebar and filter.space ~= nil
             table.insert(buttons, button)
             lineWidth += size + 4
         end

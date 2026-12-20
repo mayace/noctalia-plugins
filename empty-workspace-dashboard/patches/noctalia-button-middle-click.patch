@@ -98,7 +98,6 @@ index 7659c54..6418b76 100644
    std::function<void(float, float, std::uint32_t, std::uint32_t)> m_onRightClickWithPointer;
    std::function<void(float, float, bool)> m_onPress;
 diff --git a/src/scripting/luau_host.cpp b/src/scripting/luau_host.cpp
-index f1563ca..8369eb8 100644
 --- a/src/scripting/luau_host.cpp
 +++ b/src/scripting/luau_host.cpp
 @@ -2619,6 +2619,9 @@ namespace {
@@ -108,9 +107,9 @@ index f1563ca..8369eb8 100644
 +    // Old hosts only accept onMiddleClick on pixel streams, not ui.button.
 +    lua_pushboolean(L, true);
 +    lua_setfield(L, -2, "supportsButtonMiddleClick");
-     lua_setfield(L, -2, "layer");
-     // noctalia.umbriel = { action }
-     lua_createtable(L, 0, 0);
+     // Older menu hosts ignore badges, so plugins need a text-only fallback.
+     lua_pushboolean(L, 1);
+     lua_setfield(L, -2, "supportsContextMenuBadges");
 diff --git a/src/scripting/ui/ui_tree_reconciler.cpp b/src/scripting/ui/ui_tree_reconciler.cpp
 index a680161..b5631ce 100644
 --- a/src/scripting/ui/ui_tree_reconciler.cpp
