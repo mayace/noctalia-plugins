@@ -195,6 +195,7 @@ function usage.windowCards(windows, workspaces, identities)
             -- Umbriel rejects explicit moves for windows outside normal workspace placement.
             movable = ws ~= nil and not window.pinned and not window.minimized
                 and (not window.scratchpad or window.scratchpad == ""),
+            tiled = not window.floating and not window.fullscreen and not window.maximized,
             appId = appId ~= "" and appId or nil,
             title = window.title ~= "" and window.title or nil,
             fallback = appId ~= "" and appId or "Untitled window",
@@ -204,6 +205,25 @@ function usage.windowCards(windows, workspaces, identities)
         })
     end
     return cards
+end
+
+-- Map visible target IDs to the required action scope. Older builds only support same-workspace swaps.
+function usage.swapTargets(cards, source, scope)
+    local targets, workspace = {}, nil
+    for _, card in ipairs(cards) do
+        if card.id == source and card.movable and card.tiled then workspace = card.workspace break end
+    end
+    if not workspace then return targets end
+    for _, card in ipairs(cards) do
+        if card.id ~= source and card.movable and card.tiled and card.workspace then
+            if card.workspace == workspace then
+                targets[card.id] = "same"
+            elseif scope == "across" then
+                targets[card.id] = "across"
+            end
+        end
+    end
+    return targets
 end
 
 -- Keep the original ordering and metadata; clearing search reuses the source lists.

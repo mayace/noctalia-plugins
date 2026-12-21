@@ -173,6 +173,22 @@ On **Niri** or a supported **Umbriel** build, right-click an individual window i
 
 In **Overview**, drag a window card to a workspace button, including an empty or inactive workspace on another monitor. **All** and monitor buttons are filters only. A drop on the source workspace does nothing. If needed, scroll the destination into view before starting the drag. Workspace drops are not supported on Niri; click to filter or use the right-click menu for supported moves.
 
+In **Overview → Windows**, drop a tile on another tile marked **⇄** to exchange their actual positions. Choose **All** to see windows on other workspaces and monitors. Each window takes the other’s layout slot without switching workspaces or moving keyboard focus. The grid keeps its selected sort order. Dropping on a workspace button still moves only the dragged window.
+
+Swaps require drag lifecycle callbacks (**Always show drop targets** off). Umbriel’s `window-swap` action enables same-workspace swaps; `window-swap-across` adds swaps between workspaces, including on different monitors. Older builds keep workspace drops only. Floating, minimized, pinned, fullscreen and maximized windows aren’t targets. Umbriel rejects cross-workspace swaps involving a window that holds keyboard focus.
+
+**Why do only some Deck windows show ⇄?** Deck fills the usable workspace even for an ordinary tile. A maximized tile can look identical, but Overview excludes it from swaps. With `default_maximize = true`, opening another maximized tile on the same Deck workspace can clear the previous tile’s maximized flag. This can happen to two Kitty windows launched the same way. Neither the launcher nor a dock pin sets that flag. Pinning an app to the dock is different from pinning a window in Umbriel.
+
+To avoid requesting maximization for every new tile, edit the existing rule in your active Umbriel config (for example, `~/.config/umbriel/deck.toml`):
+
+```toml
+[[window_rule]]
+match.is_floating = false
+default_maximize = false
+```
+
+This applies to new tiled windows in **all layouts using that config**, not just Deck. It doesn’t unmaximize existing windows or prevent an app from requesting maximization. For an existing window, check `umbriel windows --json` for `maximized`, `floating` and `fullscreen`. If `maximized` is true, focus that window and use `umbriel msg window-toggle-maximize` to restore it. Use the CLI matching your running build. The dashboard’s own Maximize button is unrelated.
+
 In **Flat** view, drag anywhere on an individual window card except the **×** button, including on the app icon. The **Open windows** toolbar temporarily switches to **Move window**. Drop on **Drop here** or a monitor name, or release elsewhere to cancel. The toolbar returns when the drag ends. Targets stay inside the focused dashboard; you don’t drag across physical screens. Click or right-click the card itself as usual. Expand grouped applications first.
 
 Enable **Use separate drag handles** to drag only from the handle on the right edge of each card. This leaves the rest of the card available for clicking and hovering. Use this option on older builds that lack `onRightClick`, `onHover` and `focusable` support on `ui.dragSource`.

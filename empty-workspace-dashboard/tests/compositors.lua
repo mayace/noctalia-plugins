@@ -164,8 +164,9 @@ local enabled = false
 local function enableMoves() enabled = true end
 umbriel.checkMoves(enableMoves) -- missing CLI
 local completion, cli = "", "umbriel"
+local probe = "window-move-to-workspace-silent --window"
 noctalia.runAsync = function(argv, finish)
-    assert(table.concat(argv, " ") == cli .. " complete -- msg window-move-to-workspace-silent --window")
+    assert(table.concat(argv, " ") == cli .. " complete -- msg " .. probe)
     finish({ exitCode = 0, stdout = completion })
     return true
 end
@@ -174,6 +175,19 @@ assert(not enabled)
 completion, cli = "--window\ttarget window\n", deck
 custom.checkMoves(enableMoves)
 assert(enabled)
+probe, enabled = "window-swap", false
+completion = "window-swap-left\tSwap left\nwindow-swap-next\tSwap next\n"
+custom.checkSwaps(enableMoves)
+assert(not enabled)
+completion = completion .. "window-swap\tSwap two tiles\n"
+local across
+custom.checkSwaps(function(value) across = value end)
+assert(across == false)
+completion = completion .. "window-swap-across\tSwap across workspaces\n"
+custom.checkSwaps(function(value) across = value end)
+assert(across == true)
+assert(table.concat(custom.swapCommand("left", "right", "same"), " ") == deck .. " msg window-swap left right")
+assert(table.concat(custom.swapCommand("left", "right", "across"), " ") == deck .. " msg window-swap-across left right")
 local eligible = usage.windowCards({
     { id = "a", workspace = "u", scratchpad = "" },
     { id = "b", workspace = "u", pinned = true },
@@ -183,6 +197,26 @@ local eligible = usage.windowCards({
 }, { { id = "u", index = 1, output = "DP-1" } }, {})
 assert(eligible[1].movable)
 for i = 2, #eligible do assert(not eligible[i].movable) end
+
+-- A hidden, moved or ineligible card must not receive a stale drop.
+local tiles = usage.windowCards({
+    { id = "source", workspace = "u" }, { id = "target", workspace = "u" },
+    { id = "float", workspace = "u", floating = true }, { id = "other", workspace = "v" },
+    { id = "full", workspace = "u", fullscreen = true }, { id = "max", workspace = "u", maximized = true },
+    { id = "pinned", workspace = "u", pinned = true },
+}, { { id = "u", index = 1 }, { id = "v", index = 2 } }, {})
+local swaps = usage.swapTargets(tiles, "source", "same")
+assert(swaps.target and not swaps.source and not swaps.float and not swaps.other)
+assert(not swaps.full and not swaps.max and not swaps.pinned)
+assert(not next(usage.swapTargets(tiles, "float")))
+assert(not next(usage.swapTargets(tiles, "missing")))
+swaps = usage.swapTargets(tiles, "source", "across")
+assert(swaps.target == "same" and swaps.other == "across" and not swaps.float)
+tiles[2].workspace = "v"
+assert(not next(usage.swapTargets(tiles, "source", "same")))
+assert(usage.swapTargets(tiles, "source", "across").target == "across")
+tiles[2].movable = false
+assert(not usage.swapTargets(tiles, "source", "across").target)
 
 -- Resolve drops by stable IDs even if workspace indices change during the drag.
 local destination = { workspace = "v", output = "DP-2", index = 2 }

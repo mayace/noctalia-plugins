@@ -15,6 +15,22 @@ function adapter.closeCommand(id)
     return { cli, "msg", "window-close", tostring(id) }
 end
 
+-- Report whether cross-workspace swaps are supported alongside the original pair action.
+function adapter.checkSwaps(enable)
+    noctalia.runAsync({ cli, "complete", "--", "msg", "window-swap" }, function(result)
+        if result.exitCode ~= 0 then return end
+        local actions = "\n" .. result.stdout
+        if actions:find("\nwindow-swap\t", 1, true) then
+            enable(actions:find("\nwindow-swap-across\t", 1, true) ~= nil)
+        end
+    end)
+end
+
+-- The scope selects an explicit action so a late workspace change cannot change the operation.
+function adapter.swapCommand(source, target, scope)
+    return { cli, "msg", scope == "across" and "window-swap-across" or "window-swap", source, target }
+end
+
 local moveAction = "window-move-to-workspace-silent"
 
 -- Probe the installed CLI without sending a move to the compositor.

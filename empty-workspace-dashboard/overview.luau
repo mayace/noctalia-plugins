@@ -370,10 +370,18 @@ local function tile(v, windows, card, width, imageHeight, active, sticker)
         table.insert(content, ui.label({ text = title, maxLines = 1, maxWidth = imageWidth, fontSize = 14, color = "on_surface" }))
     end
     table.insert(content, badges(v, card, app, sticker, imageWidth, marker, showText))
+    -- Keep the original contrast on dark palettes and hosts without theme detection.
+    local light = noctalia.isDarkMode and noctalia.isDarkMode() == false
+    local fill = light and "surface/0.28" or "surface/0.60"
+    local border = light and "surface/0.40" or "on_surface/0.15"
+    if active then
+        fill = light and "primary/0.25" or "primary/0.18"
+        border = "primary"
+    end
     local visual = ui.column({
         width = width, height = height, padding = 8, gap = 4,
-        radius = v.dashboardStyle.radius or 14, fill = active and "primary/0.18" or "surface/0.60",
-        border = active and "primary" or "on_surface/0.15", borderWidth = 1,
+        radius = v.dashboardStyle.radius or 14, fill = fill,
+        border = border, borderWidth = 1,
     }, content)
     return windows.overviewCard(card, visual, width, height, title .. " · " .. card.location)
 end

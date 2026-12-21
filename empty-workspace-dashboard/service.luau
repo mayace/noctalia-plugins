@@ -132,6 +132,7 @@ end
 syncDefaults()
 
 local movesEnabled = compositor.checkMoves == nil
+local swapScope = nil
 local firstSeen, sequence = {}, 0
 
 -- Track complete snapshots even while Overview is hidden. Dropped IDs lose their rank.
@@ -160,6 +161,7 @@ local function publishWindows()
     if profile.layout == "overview" and groups[1] then
         for _, card in ipairs(cards) do card.firstSeen = firstSeen[card.id] end
         groups[1].spaces = usage.moveTargets(workspaces, true)
+        groups[1].swaps = swapScope
     end
     if (profile.layout == "dashboard" or profile.layout == "overview") and layout == "flat" and groups[1] and movesEnabled then
         groups[1].targets = usage.moveTargets(workspaces)
@@ -172,6 +174,12 @@ if compositor.checkMoves then
     compositor.checkMoves(function()
         movesEnabled = true
         publishWindows()
+        if compositor.checkSwaps then
+            compositor.checkSwaps(function(across)
+                swapScope = across and "across" or "same"
+                publishWindows()
+            end)
+        end
     end)
 end
 

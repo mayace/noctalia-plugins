@@ -94,14 +94,14 @@ local function moveWindow(id, workspace)
     if target then windowAction(compositor.moveCommand(id, target), "move") end
 end
 
-local draggingId
+local draggingId, swapTargets
 
 -- Hierarchical navigation exposes all drop destinations during a drag.
 function windows.dragging()
     return draggingId ~= nil
 end
 
--- Only change the header so the source stays mounted and retains pointer capture.
+-- Keep the source mounted while the header and eligible destination cards change.
 local function onWindowDragStart(id)
     if not canDrag(v.openWindows[1]) then return end
     draggingId = id
@@ -394,6 +394,29 @@ function windows.onMenuAction(action, id)
     if workspace then moveWindow(id, workspace) end
 end
 
+-- Recheck both visible tiles and the required compositor action at release.
+local function swapDrop(id, target)
+    if not overviewDrag() or not v.openWindows[1].swaps or id ~= draggingId or id == target then return end
+    local scope = usage.swapTargets(v.windowMatches, id, v.openWindows[1].swaps)[target]
+    if scope then
+        windowAction(compositor.swapCommand(id, target, scope), "swap")
+    end
+end
+
+-- Replace only destination cards during a drag. The host highlights the hovered zone.
+local function swapTarget(card, visual, width, height)
+    return ui.dropZone({
+        key = "swap:" .. card.id, accepts = { dragType }, value = card.id, onDrop = swapDrop,
+        width = width, height = height, radius = v.dashboardStyle.radius or 14,
+    }, { ui.column({ width = width, height = height, gap = -height }, {
+        visual, ui.row({ width = width, height = height, align = "center", justify = "center" }, {
+            ui.row({ width = 36, height = 36, radius = 18, fill = "primary", align = "center", justify = "center" }, {
+                ui.glyph({ name = "arrows-exchange", size = 22, color = "on_primary" }),
+            }),
+        }),
+    }) })
+end
+
 -- Overlay one focusable button because layout containers don't receive right-clicks.
 -- Keep the close corner outside that button, as in Dashboard's non-drag cards.
 function windows.overviewCard(card, visual, width, height, tooltip)
@@ -419,17 +442,23 @@ function windows.overviewCard(card, visual, width, height, tooltip)
         end,
     }
     local grip = windows.overviewGrip(card) > 0
+    local swaps = card.movable and card.tiled and overviewDrag() and v.openWindows[1].swaps
+        and not noctalia.getConfig("always_show_drop_targets")
+    if swaps and swapTargets and swapTargets[id] then
+        return swapTarget(card, visual, width + (grip and GRIP or 0), height)
+    end
+    local hint = swaps and "Drag to a workspace or swap with another tile" or "Drag to a workspace"
     local body
     if card.movable and overviewDrag() and not grip then
         input.focusable = true
-        input.tooltip ..= " · Drag to a workspace"
+        input.tooltip ..= " · " .. hint
         body = windowDragSource(input, { visual })
     else
         input.variant = "ghost"
         body = ui.column({ width = width, height = height, gap = -height }, { visual, ui.button(input) })
     end
     body = withCardActions(body, id, width, height)
-    if grip then return withGrip(body, input, "Drag to a workspace") end
+    if grip then return withGrip(body, input, hint) end
     return body
 end
 
@@ -804,6 +833,9 @@ end
 -- Clear per-frame capture candidates before either layout renders.
 function windows.begin(view)
     v = view
+    -- Build once per frame, including after a window or filter changes mid-drag.
+    local scope = draggingId and v.windowMatches and v.openWindows[1] and v.openWindows[1].swaps
+    swapTargets = scope and usage.swapTargets(v.windowMatches, draggingId, scope)
     previewIds, hoverCard, windowGridHeight = {}, nil, 0
     if not v.dashboard or v.showingHelp or #v.allWindows == 0 then movingId = nil end
     if pendingClose and not validClose(pendingClose) then pendingClose = nil end
