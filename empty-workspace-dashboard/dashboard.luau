@@ -346,7 +346,7 @@ render = function()
         local scope
         windowMatches, windowIndex, windowFilters, scope = usage.overviewSelection(
             allWindows, openWindows, controls.overviewApps, controls.windowId, controls.overviewScope,
-            profile.overviewWindowSort, byId)
+            profile.overviewWindowSort, byId, profile.overviewOutputOrder)
         if windowMatches then
             controls.overviewScope = scope
             local card = windowMatches[windowIndex]

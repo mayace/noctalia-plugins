@@ -151,4 +151,20 @@ watchers.movePin(move)
 watchers.movePin(false)
 watchers.movePin({ source = "mail", anchor = "removed", side = "before" })
 assert(writes == before + 1 and table.concat(state.profile.pins, ",") == savedPins)
+-- Revalidate monitor moves against the latest workspace snapshot and save only changes.
+a.index, b.index = 1, 1
+snapshot.workspaces = { a, b }
+step()
+before = writes
+local reorder = { source = "A", anchor = "B", side = "after" }
+watchers.moveOverviewOutput(reorder)
+assert(writes == before + 1 and table.concat(state.profile.overviewOutputOrder, ",") == "B,A")
+watchers.moveOverviewOutput(reorder)
+snapshot.workspaces = { a }
+step()
+watchers.moveOverviewOutput({ source = "B", anchor = "A", side = "after" })
+assert(writes == before + 1)
+watchers.moveOverviewOutput({ reset = true })
+assert(writes == before + 2 and not state.profile.overviewOutputOrder)
+assert(table.concat(state.profile.pins, ",") == savedPins)
 print("Persistence tests passed")

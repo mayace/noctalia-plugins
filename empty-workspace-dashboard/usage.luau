@@ -96,13 +96,16 @@ function usage.restore(saved)
     profile.pinIconsOnly = saved.pinIconsOnly == true
     profile.maximized = saved.maximized == true
     if usage.validLayout(saved.layout) then profile.layout = saved.layout end
-    local seen = {}
-    if type(saved.pins) == "table" then
-        for _, id in ipairs(saved.pins) do
-            if type(id) == "string" and not seen[id] then
-                table.insert(profile.pins, id)
-                seen[id] = true
+    for _, key in ipairs({ "pins", "overviewOutputOrder" }) do
+        if type(saved[key]) == "table" then
+            local seen, order = {}, {}
+            for _, id in ipairs(saved[key]) do
+                if type(id) == "string" and id ~= "" and not seen[id] then
+                    table.insert(order, id)
+                    seen[id] = true
+                end
             end
+            if #order > 0 then profile[key] = order end
         end
     end
     if type(saved.stats) == "table" then
@@ -257,16 +260,58 @@ function usage.filterWindows(groups, scores, matchesText)
     return result
 end
 
+-- Keep disconnected connectors in the saved order and append new ones in filter order.
+local function outputOrder(saved, spaces)
+    local order, connected, known = {}, {}, {}
+    for _, output in ipairs(saved or {}) do
+        table.insert(order, output)
+        known[output] = true
+    end
+    for _, space in ipairs(spaces) do
+        connected[space.output] = true
+        if not known[space.output] then
+            table.insert(order, space.output)
+            known[space.output] = true
+        end
+    end
+    return order, connected
+end
+
+-- Resolve both ends against live connectors, not a stale drag snapshot.
+function usage.moveOverviewOutput(profile, spaces, source, anchor, side)
+    local order, connected = outputOrder(profile.overviewOutputOrder, spaces)
+    if not connected[source] or not connected[anchor] then return false end
+    if not usage.movePin(order, source, anchor, side) then return false end
+    profile.overviewOutputOrder = order
+    return true
+end
+
+-- Stable buckets preserve workspace order and the user's within-monitor sort.
+-- Cards without an available connector remain accessible at the end.
+local function byOutput(items, order)
+    local buckets, result, other = {}, {}, {}
+    for _, output in ipairs(order) do buckets[output] = {} end
+    for _, item in ipairs(items) do table.insert(buckets[item.output] or other, item) end
+    for _, output in ipairs(order) do
+        for _, item in ipairs(buckets[output]) do table.insert(result, item) end
+    end
+    for _, item in ipairs(other) do table.insert(result, item) end
+    return result
+end
+
 -- Count search matches before applying the optional scope. Workspace IDs survive
 -- renumbering and distinguish equal indices on different monitors. A nil list
 -- selects Apps; zero results within a scope must keep Windows active.
 -- Apply the optional sort chain with the byId app catalog before restoring selection.
-function usage.overviewSelection(allGroups, filteredGroups, showApps, selectedId, scope, chain, byId)
+-- savedOrder optionally puts monitors first in both filters and the grid.
+function usage.overviewSelection(allGroups, filteredGroups, showApps, selectedId, scope, chain, byId, savedOrder)
     if showApps or #allGroups == 0 then return nil, nil end
     local all = { key = "all", count = 0 }
     local filters, outputs, workspaces = { all }, {}, {}
     local active = all
     local spaces = allGroups[1].spaces or {}
+    local order = savedOrder and outputOrder(savedOrder, spaces)
+    if order then spaces = byOutput(spaces, order) end
     local multiple = #spaces > 1 and spaces[1].output ~= spaces[#spaces].output
     for _, space in ipairs(spaces) do
         if multiple and not outputs[space.output] then
@@ -293,6 +338,7 @@ function usage.overviewSelection(allGroups, filteredGroups, showApps, selectedId
         end
     end
     cards = usage.sortedWindows(cards, chain or "default", byId)
+    if order then cards = byOutput(cards, order) end
     for i, card in ipairs(cards) do
         if card.id == selectedId then index = i; break end
     end
@@ -464,7 +510,8 @@ function usage.confirmedGroup(groups, request)
     return nil
 end
 
--- Insert a pin before or after an anchor in the full profile, including unavailable apps.
+-- Move an ID before or after an anchor in the full saved list. Pins and monitor
+-- connectors share this operation so unavailable entries are retained.
 -- Return false for stale requests and drops that leave the order unchanged.
 function usage.movePin(pins, source, anchor, side)
     if source == anchor or (side ~= "before" and side ~= "after") then return false end

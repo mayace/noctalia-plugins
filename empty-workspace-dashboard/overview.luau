@@ -128,9 +128,37 @@ local function markedWorkspace(props, children, sticker)
     return ui.row(props, children)
 end
 
+local outputDragType = "dashboard-overview-output"
+
+-- Overlay insertion markers on the monitor label without changing capsule widths.
+-- Sidebar targets are above/below the label instead of left/right.
+local function outputButton(v, output, visual, size, tooltip, click, sidebar)
+    local function marker(side)
+        return ui.dropZone({
+            key = side .. ":output:" .. output, accepts = { outputDragType }, value = output,
+            width = sidebar and size or 4, height = sidebar and 4 or 32, radius = 2,
+            hitSlop = sidebar and 14 or math.ceil(size / 2),
+            onDrop = function(source, anchor)
+                if not v.interactive() or source == anchor then return end
+                v.refocus()
+                noctalia.state.set("moveOverviewOutput", { source = source, anchor = anchor, side = side })
+            end,
+        }, {})
+    end
+    local markers = sidebar and ui.column or ui.row
+    return ui.dragSource({ key = "filter:output:" .. output, dragType = outputDragType, payload = output,
+        width = size, height = 32, gap = -size, focusable = true, onClick = click,
+        tooltip = tooltip .. " · Drag to reorder monitors and windows" }, {
+        visual,
+        markers({ width = size, height = 32, gap = (sidebar and 32 or size) - 8 }, {
+            marker("before"), marker("after"),
+        }),
+    })
+end
+
 -- A fixed cell width keeps sidebar workspace labels, click targets and drop zones aligned.
--- Other filters size themselves to the label and optional count.
-local function scopeButton(v, windows, filter, stickers, counts, cellWidth)
+-- Other filters size themselves to the label and optional count. Sidebar uses vertical drops.
+local function scopeButton(v, windows, filter, stickers, counts, cellWidth, sidebar)
     local space, output = filter.space, filter.output
     local sticker = stickers and stickers[output]
     local active = v.controls.overviewScope == filter.key
@@ -160,9 +188,22 @@ local function scopeButton(v, windows, filter, stickers, counts, cellWidth)
         justify = "center", fill = active and "primary" or (sticker and sticker.fill) }
     local visual = space and space.active and markedWorkspace(props, children, stickers and stickers[space.output])
         or ui.row(props, children)
+    local function click() selectScope(v, filter.key) end
+    if output and noctalia.layer.supportsInteractiveOutput and ui.dragSource and ui.dropZone then
+        return outputButton(v, output, visual, size, tooltip, click, sidebar), size
+    end
+    local reset
+    if filter.key == "all" and v.profile.overviewOutputOrder then
+        tooltip ..= " · Right-click to reset monitor and grid order"
+        reset = function()
+            if not v.interactive() then return end
+            v.refocus()
+            noctalia.state.set("moveOverviewOutput", { reset = true })
+        end
+    end
     local button = ui.column({ width = size, height = 32, gap = -32 }, {
         visual, ui.button({ key = "filter:" .. filter.key, width = size, height = 32,
-            tooltip = tooltip, variant = "ghost", opacity = 0.20, onClick = function() selectScope(v, filter.key) end }),
+            tooltip = tooltip, variant = "ghost", opacity = 0.20, onClick = click, onRightClick = reset }),
     })
     return space and windows.workspaceTarget(space, button, size) or button, size
 end
@@ -207,7 +248,7 @@ local function navigation(v, windows, width, stickers, mode)
     end
     for _, group in ipairs(groups) do
         for index, filter in ipairs(group) do
-            local button, size = scopeButton(v, windows, filter, stickers, counts, filter.space and cellWidth)
+            local button, size = scopeButton(v, windows, filter, stickers, counts, filter.space and cellWidth, sidebar)
             local belowMonitor = sidebar and index == 2 and group[1].output
             if belowMonitor or lineWidth + size > innerWidth then finishLine() end
             gridRow = sidebar and filter.space ~= nil

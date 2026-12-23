@@ -112,6 +112,10 @@ When the Overview window grid is empty, **Show all windows** resets the monitor 
 
 **Overview filters** appear under **Windows**. Select a monitor to see its windows, a workspace number to narrow the grid, or **All** to reset. Badges count search matches. Dimmed workspaces remain selectable. Hover for the full connector and workspace name. These buttons filter the grid; they don’t switch your desktop or change the dock.
 
+**Reorder monitors:** On custom Noctalia builds with layer drag support and interactive outputs, drag a monitor name onto the left or right edge of another monitor name (top or bottom in Sidebar). Release at the highlighted edge to insert before or after it. Clicking still filters. **All** stays first. This works independently of window dragging and never moves actual windows or changes compositor settings.
+
+The Overview grid follows your monitor order, applying the selected window sort within each monitor. The order is saved by connector across restarts and reconnects. New connectors appear last. **Right-click All** to clear the custom order and return to the normal filter order and global window sort. Dashboard and the dock are unaffected.
+
 In **Windows**, click the navigation icon to the left of the display toggle to cycle through three arrangements:
 
 - **Capsules** (default) groups each monitor with its workspaces above the grid.

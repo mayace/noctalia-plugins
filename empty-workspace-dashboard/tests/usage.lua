@@ -344,6 +344,37 @@ assert(#usage.overviewSelection(overviewGroups, matches, false, nil, "workspace:
 scoped, position, filters, scope = usage.overviewSelection(overviewGroups, matches, false, "2", "workspace:removed")
 assert(scope == "all" and #scoped == 2 and position == 2)
 
+-- A manual monitor order applies to every navigation mode and the sorted grid,
+-- without changing source groups, workspace order, scope or selected identity.
+do
+    local prefs = usage.restore(nil)
+    assert(not usage.moveOverviewOutput(prefs, spacesForOverview, "A", "B", "before"))
+    assert(not prefs.overviewOutputOrder)
+    assert(usage.moveOverviewOutput(prefs, spacesForOverview, "B", "A", "before"))
+    local order = usage.restore(prefs).overviewOutputOrder
+    assert(table.concat(order, ",") == "B,A")
+    local cards, selected, nav = usage.overviewSelection(overviewGroups, overviewGroups, false, "1", "all",
+        "default", nil, order)
+    assert(cards[1].id == "2" and selected == 2 and cards[3].id == "3")
+    assert(nav[1].key == "all" and nav[2].output == "B" and nav[4].output == "A")
+    assert(nav[5].space.workspace == "a1" and nav[7].space.workspace == "a10")
+    for _, mode in ipairs({ "capsules", "sidebar", "hierarchical" }) do
+        local groups = usage.navigationGroups(nav, "output:B", mode, false)
+        assert((mode == "hierarchical" and groups[1][2] or groups[2][1]).output == "B")
+    end
+    local subset, _, _, activeScope = usage.overviewSelection(overviewGroups, matches, false, nil, "output:A",
+        "default", nil, order)
+    assert(#subset == 1 and subset[1].id == "1" and activeScope == "output:A")
+    assert(overviewGroups[1].cards[1].id == "1" and spacesForOverview[1].output == "A")
+    local nextSpaces = { { output = "A" }, { output = "C" } }
+    assert(not usage.moveOverviewOutput(prefs, nextSpaces, "B", "A", "after"))
+    assert(usage.moveOverviewOutput(prefs, nextSpaces, "C", "A", "before"))
+    assert(table.concat(prefs.overviewOutputOrder, ",") == "B,C,A")
+    assert(not usage.moveOverviewOutput(prefs, nextSpaces, "C", "A", "invalid"))
+    local restored = usage.restore({ overviewOutputOrder = { "B", false, "", "B", "A" } })
+    assert(table.concat(restored.overviewOutputOrder, ",") == "B,A")
+end
+
 -- Keep all destinations during a drag, even for a hidden or empty workspace.
 for _, mode in ipairs({ "capsules", "sidebar", "hierarchical" }) do
     local groups = usage.navigationGroups(filters, "workspace:b1", mode, mode == "hierarchical")
@@ -418,6 +449,8 @@ do
     local groups = { { cards = source } }
     local ordered, selected = usage.overviewSelection(groups, groups, false, "1", "all", chain, catalog)
     assert(ordered[1].id == "5" and selected == 5 and ordered[selected].id == "1")
+    ordered, selected = usage.overviewSelection(groups, groups, false, "3", "all", "title", catalog, { "B", "A" })
+    assert(ordered[1].id == "2" and selected == 2 and ordered[2].id == "3" and ordered[5].id == "1")
     assert(source[1].id == "1" and source[5].id == "5")
     local subset = { { cards = { source[1], source[5] } } }
     ordered, selected = usage.overviewSelection(groups, subset, false, "2", "all", "title", catalog)

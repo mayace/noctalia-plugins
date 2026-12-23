@@ -50,6 +50,19 @@ noctalia.state.watch("setOverviewWindowSort", function(chain)
     save()
 end)
 
+-- Recheck connectors at drop time. Reset only the display order, not the sort chain.
+noctalia.state.watch("moveOverviewOutput", function(request)
+    if type(request) ~= "table" then return end
+    if request.reset then
+        if not profile.overviewOutputOrder then return end
+        profile.overviewOutputOrder = nil
+    elseif not workspaces or not usage.moveOverviewOutput(profile, usage.moveTargets(workspaces, true),
+            request.source, request.anchor, request.side) then
+        return
+    end
+    save()
+end)
+
 noctalia.state.watch("setOverviewIconsOnly", function(enabled)
     if type(enabled) ~= "boolean" then return end
     profile.overviewIconsOnly = enabled
