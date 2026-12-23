@@ -273,12 +273,23 @@ local function menu(v, windows, card)
 end
 
 -- A positive target fits whole rows before scrolling. Zero keeps adaptive sizing.
+-- Center the grid inside 4 px side margins plus a permanent right scrollbar gutter.
+local GRID_MARGIN, SCROLL_GUTTER = 4, 12
+
+-- Offset cards and connecting strokes together, even when the scrollbar is hidden.
+local function gridRow(cells, gap)
+    return ui.row({ justify = "center", gap = 0 }, {
+        ui.row({ gap = gap }, cells),
+        ui.spacer({ width = SCROLL_GUTTER, flexGrow = 0 }),
+    })
+end
+
 -- Sparse results can use fewer rows and larger previews, up to the same target.
 -- gap separates frames; frame reserves stroke plus padding on each side (zero without hints).
 local function gridSize(count, width, height, target, gap, frame)
     -- Add back the trailing gap, but budget both sides of every frame.
     local spacing = gap + 2 * frame
-    local available = width - 8 + gap
+    local available = width - 2 * GRID_MARGIN - SCROLL_GUTTER + gap
     local vertical = height - 16 + gap
     local limit = math.min(count, math.max(1, math.floor(available / (236 + spacing))))
     local first, minimum = 1, 80
@@ -468,11 +479,11 @@ local function hintBridge(join, width, color, stroke)
     local function side()
         return ui.box({ width = stroke, height = HINT_GAP, fill = color, radius = 0 })
     end
-    return ui.row({ justify = "center" }, {
+    return gridRow({
         ui.spacer({ width = join.left, flexGrow = 0 }), side(),
         ui.spacer({ width = join.right - join.left - 2 * stroke, flexGrow = 0 }), side(),
         ui.spacer({ width = width - join.right, flexGrow = 0 }),
-    })
+    }, 0)
 end
 
 -- Reserve the same frame (stroke plus inner padding) for rounded and connected segments.
@@ -552,7 +563,7 @@ local function grid(v, windows, width, height)
             end
             if reversed then reverseNodes(cells) end
             if serpentine then reversed = not reversed end
-            table.insert(rows, ui.row({ gap = gap, justify = "center" }, cells))
+            table.insert(rows, gridRow(cells, gap))
             if groups and index < #cards then
                 table.insert(rows, bridge or ui.spacer({ height = gap, flexGrow = 0 }))
                 bridge = nil
