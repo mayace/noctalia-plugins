@@ -23,6 +23,8 @@
   "settings.window_max_rows_description": "Scroll beyond this many rows. The minimum takes precedence if higher. Available space may limit both.",
   "settings.group_applications": "Group windows by application by default",
   "settings.show_window_counts": "Show window counts in headings and filters",
+  "settings.overview_serpentine": "Serpentine window layout",
+  "settings.overview_serpentine_description": "In Overview, display every second window row from right to left. Keyboard navigation follows the sort order.",
   "settings.overview_group_hints": "Highlight window groups in Overview",
   "settings.overview_group_hints_description": "Highlight groups when the first sort priority is Monitor, Workspace or Application.",
   "settings.overview_group_border_width": "Overview group border width (px)",

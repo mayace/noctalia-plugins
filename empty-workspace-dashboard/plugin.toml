@@ -231,6 +231,14 @@ options = [
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
+key = "overview_serpentine"
+type = "bool"
+label_key = "settings.overview_serpentine"
+description_key = "settings.overview_serpentine_description"
+default = false
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
 key = "overview_group_hints"
 type = "bool"
 label_key = "settings.overview_group_hints"

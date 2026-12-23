@@ -430,14 +430,23 @@ end
 
 local HINT_GAP = 6
 
--- Only the last group on a row can continue. Measure its overlap with the
--- next row's first group in grid coordinates, including final-row centering.
-local function rowJoin(groups, last, columns, pitch, left, right, stroke)
+-- Reverse only rendered nodes, keeping selection and keyboard order logical.
+local function reverseNodes(nodes)
+    for i = 1, math.floor(#nodes / 2) do
+        local j = #nodes - i + 1
+        nodes[i], nodes[j] = nodes[j], nodes[i]
+    end
+end
+
+-- Measure the next row's first group from the edge where it starts.
+-- Normal rows are centered; serpentine rows turn at the current row's end.
+local function rowJoin(groups, last, columns, pitch, left, right, stroke, serpentine, reversed)
     if groups[last] ~= groups[last + 1] then return nil end
     local count = math.min(columns, #groups - last)
     local run = 1
     while run < count and groups[last + run + 1] == groups[last] do run += 1 end
     local offset = (columns - count) * pitch / 2
+    if serpentine then offset = reversed and 0 or (columns - run) * pitch end
     local start = math.max(left, offset)
     local finish = math.min(right, offset + run * pitch - HINT_GAP)
     if finish - start > 2 * stroke then return { left = start, right = finish } end
@@ -505,6 +514,8 @@ local function grid(v, windows, width, height)
     end
     local columns, tileWidth, imageHeight = gridSize(#cards, width - rail, height - reserved, target, gap, frame)
     local pitch = tileWidth + 2 * frame + gap
+    local serpentine = noctalia.getConfig("overview_serpentine")
+    local reversed = false
     local above, bridge
     local rows, cells, segment = {}, {}, {}
     for index, card in ipairs(cards) do
@@ -517,9 +528,15 @@ local function grid(v, windows, width, height)
             local color = level == "monitor" and sticker and sticker.fill or (group % 2 == 1 and "primary" or "on_surface")
             local column = (index - 1) % columns
             local count = math.min(columns, #cards - index + column + 1)
-            local right = ((columns - count) / 2 + column + 1) * pitch - gap
-            local left = right - #segment * pitch + gap
-            local below = rowEnd and rowJoin(groups, index, columns, pitch, left, right, borderWidth)
+            local offset = serpentine and 0 or (columns - count) / 2
+            local start = offset + column + 1 - #segment
+            if reversed then
+                start = columns - column - 1
+                reverseNodes(segment)
+            end
+            local left, right = start * pitch, (start + #segment) * pitch - gap
+            local below = rowEnd and rowJoin(groups, index, columns, pitch, left, right, borderWidth,
+                serpentine, reversed)
             table.insert(cells, groupSegment(segment, color, v.dashboardStyle.radius, borderWidth, frame,
                 imageHeight + CAPTION, left, right, above, below))
             if below then bridge = hintBridge(below, columns * pitch - gap, color, borderWidth) end
@@ -527,6 +544,14 @@ local function grid(v, windows, width, height)
             segment = {}
         end
         if rowEnd then
+            -- Fill unused slots before reversing so short rows start at the turn,
+            -- even when the centered grid is narrower than the viewport.
+            local used = (index - 1) % columns + 1
+            if serpentine and used < columns then
+                table.insert(cells, ui.spacer({ width = (columns - used) * pitch - gap, flexGrow = 0 }))
+            end
+            if reversed then reverseNodes(cells) end
+            if serpentine then reversed = not reversed end
             table.insert(rows, ui.row({ gap = gap, justify = "center" }, cells))
             if groups and index < #cards then
                 table.insert(rows, bridge or ui.spacer({ height = gap, flexGrow = 0 }))
