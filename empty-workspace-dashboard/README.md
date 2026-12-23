@@ -38,6 +38,16 @@ The script uses `fuser` when available to find the Noctalia binary serving the c
 NOCTALIA_BIN=/path/to/patched/noctalia ./empty-workspace-dashboard/install.sh
 ```
 
+## Settings panel
+
+In **Noctalia Settings → Plugins → Empty Workspace Dashboard**, builds with plugin settings sections show collapsible groups. Older editors show the same settings in the same order as a flat list. Grouping does not change your saved values.
+
+- **Visibility** and **Appearance** control when the launcher appears and how it looks.
+- **Application sections** controls pins and app lists. Recent and most-opened sections are specific to Compact and Dashboard.
+- **Open windows · Shared** controls window visibility, style and counts across layouts. **Dashboard · Open windows** controls Dashboard grouping, row limits and hover previews.
+- **Overview · Navigation and grid** controls navigation, row count, serpentine order and group outlines. **Overview · Indicators** controls active workspace and window markers.
+- **Window dragging · Umbriel** covers Dashboard’s Flat view and Overview. **Usage statistics and privacy** contains tracking and reset controls.
+
 ## Use
 
 Choose **Dashboard visibility** in **Noctalia Settings → Plugins → Empty Workspace Dashboard**:

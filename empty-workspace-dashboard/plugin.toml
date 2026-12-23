@@ -31,6 +31,7 @@ visible_when = { key = "visibility", values = ["dim"] }
 key = "dashboard_style"
 type = "select"
 label_key = "settings.dashboard_style"
+description_key = "settings.dashboard_style_description"
 default = "glass"
 options = [
     { value = "glass", label_key = "settings.dashboard_glass" },
@@ -59,27 +60,113 @@ visible_when = { key = "follow_bar_opacity", values = ["false"] }
 key = "show_footer_capsule"
 type = "bool"
 label_key = "settings.show_footer_capsule"
+description_key = "settings.show_footer_capsule_description"
 default = false
 
 [[setting]]
-key = "track_usage"
+key = "show_pinned"
 type = "bool"
-label_key = "settings.track_usage"
-description_key = "settings.track_usage_description"
-default = false
+label_key = "settings.show_pinned"
+description_key = "settings.show_pinned_description"
+default = true
 
 [[setting]]
-key = "reset_statistics"
-type = "string"
-label_key = "settings.reset_statistics"
-description_key = "settings.reset_statistics_description"
-default = ""
+key = "show_all"
+type = "bool"
+label_key = "settings.show_all"
+description_key = "settings.show_all_description"
+default = true
+
+[[setting]]
+key = "show_recent"
+type = "bool"
+label_key = "settings.show_recent"
+description_key = "settings.usage_sections_description"
+default = true
+
+[[setting]]
+key = "recent_limit"
+type = "int"
+label_key = "settings.recent_limit"
+default = 5
+min = 1
+max = 20
+visible_when = { key = "show_recent", values = ["true"] }
+
+[[setting]]
+key = "show_frequent"
+type = "bool"
+label_key = "settings.show_frequent"
+description_key = "settings.usage_sections_description"
+default = true
+
+[[setting]]
+key = "frequent_limit"
+type = "int"
+label_key = "settings.frequent_limit"
+default = 5
+min = 1
+max = 20
+visible_when = { key = "show_frequent", values = ["true"] }
 
 [[setting]]
 key = "show_windows"
 type = "bool"
 label_key = "settings.show_windows"
 default = true
+
+[[setting]]
+key = "window_style"
+type = "select"
+label_key = "settings.window_style"
+description_key = "settings.window_style_description"
+default = "auto"
+options = [
+    { value = "auto", label_key = "settings.style_auto" },
+    { value = "icons", label_key = "settings.style_icons" },
+    { value = "compact", label_key = "settings.style_compact" },
+    { value = "details", label_key = "settings.style_details" },
+    { value = "preview", label_key = "settings.style_preview" },
+]
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "show_window_counts"
+type = "bool"
+label_key = "settings.show_window_counts"
+description_key = "settings.show_window_counts_description"
+default = true
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "window_layout"
+type = "select"
+label_key = "settings.window_layout"
+description_key = "settings.window_layout_description"
+default = "auto"
+options = [
+    { value = "auto", label_key = "settings.layout_auto" },
+    { value = "flat", label_key = "settings.layout_flat" },
+    { value = "workspace", label_key = "settings.layout_workspace" },
+    { value = "columns", label_key = "settings.layout_columns" },
+    { value = "rows", label_key = "settings.layout_rows" },
+]
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "group_windows"
+type = "bool"
+label_key = "settings.group_windows"
+default = false
+advanced = true
+visible_when = { key = "window_layout", values = ["auto"] }
+
+[[setting]]
+key = "group_applications"
+type = "bool"
+label_key = "settings.group_applications"
+default = false
+visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
 key = "window_min_rows"
@@ -102,30 +189,6 @@ max = 10
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
-key = "drag_windows"
-type = "bool"
-label_key = "settings.drag_windows"
-description_key = "settings.drag_windows_description"
-default = false
-visible_when = { key = "show_windows", values = ["true"] }
-
-[[setting]]
-key = "use_drag_handles"
-type = "bool"
-label_key = "settings.use_drag_handles"
-description_key = "settings.use_drag_handles_description"
-default = false
-visible_when = { key = "drag_windows", values = ["true"] }
-
-[[setting]]
-key = "always_show_drop_targets"
-type = "bool"
-label_key = "settings.always_show_drop_targets"
-description_key = "settings.always_show_drop_targets_description"
-default = false
-visible_when = { key = "drag_windows", values = ["true"] }
-
-[[setting]]
 key = "hover_previews"
 type = "bool"
 label_key = "settings.hover_previews"
@@ -146,32 +209,60 @@ options = [
 visible_when = { key = "hover_previews", values = ["true"] }
 
 [[setting]]
-key = "window_layout"
+key = "overview_navigation"
 type = "select"
-label_key = "settings.window_layout"
-default = "auto"
+label_key = "settings.overview_navigation"
+default = "capsules"
 options = [
-    { value = "auto", label_key = "settings.layout_auto" },
-    { value = "flat", label_key = "settings.layout_flat" },
-    { value = "workspace", label_key = "settings.layout_workspace" },
-    { value = "columns", label_key = "settings.layout_columns" },
-    { value = "rows", label_key = "settings.layout_rows" },
+    { value = "capsules", label_key = "settings.navigation_capsules" },
+    { value = "hierarchical", label_key = "settings.navigation_hierarchical" },
+    { value = "sidebar", label_key = "settings.navigation_sidebar" },
 ]
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
-key = "group_applications"
+key = "overview_visible_rows"
+type = "int"
+label_key = "settings.overview_visible_rows"
+description_key = "settings.overview_visible_rows_description"
+default = 3
+min = 0
+max = 6
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "overview_serpentine"
 type = "bool"
-label_key = "settings.group_applications"
+label_key = "settings.overview_serpentine"
+description_key = "settings.overview_serpentine_description"
 default = false
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
-key = "show_window_counts"
+key = "overview_group_hints"
 type = "bool"
-label_key = "settings.show_window_counts"
-default = true
+label_key = "settings.overview_group_hints"
+description_key = "settings.overview_group_hints_description"
+default = false
 visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "overview_group_border_width"
+type = "int"
+label_key = "settings.overview_group_border_width"
+default = 2
+min = 1
+max = 10
+visible_when = { key = "overview_group_hints", values = ["true"] }
+
+[[setting]]
+key = "overview_group_inner_padding"
+type = "int"
+label_key = "settings.overview_group_inner_padding"
+default = 4
+min = 0
+max = 10
+visible_when = { key = "overview_group_hints", values = ["true"] }
 
 [[setting]]
 key = "overview_workspace_indicator_style"
@@ -219,124 +310,42 @@ default = false
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
-key = "overview_navigation"
-type = "select"
-label_key = "settings.overview_navigation"
-default = "capsules"
-options = [
-    { value = "capsules", label_key = "settings.navigation_capsules" },
-    { value = "hierarchical", label_key = "settings.navigation_hierarchical" },
-    { value = "sidebar", label_key = "settings.navigation_sidebar" },
-]
-visible_when = { key = "show_windows", values = ["true"] }
-
-[[setting]]
-key = "overview_serpentine"
+key = "drag_windows"
 type = "bool"
-label_key = "settings.overview_serpentine"
-description_key = "settings.overview_serpentine_description"
+label_key = "settings.drag_windows"
+description_key = "settings.drag_windows_description"
 default = false
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
-key = "overview_group_hints"
+key = "use_drag_handles"
 type = "bool"
-label_key = "settings.overview_group_hints"
-description_key = "settings.overview_group_hints_description"
+label_key = "settings.use_drag_handles"
+description_key = "settings.use_drag_handles_description"
 default = false
-visible_when = { key = "show_windows", values = ["true"] }
+visible_when = { key = "drag_windows", values = ["true"] }
 
 [[setting]]
-key = "overview_group_border_width"
-type = "int"
-label_key = "settings.overview_group_border_width"
-default = 2
-min = 1
-max = 10
-visible_when = { key = "overview_group_hints", values = ["true"] }
-
-[[setting]]
-key = "overview_group_inner_padding"
-type = "int"
-label_key = "settings.overview_group_inner_padding"
-default = 4
-min = 0
-max = 10
-visible_when = { key = "overview_group_hints", values = ["true"] }
-
-[[setting]]
-key = "overview_visible_rows"
-type = "int"
-label_key = "settings.overview_visible_rows"
-description_key = "settings.overview_visible_rows_description"
-default = 3
-min = 0
-max = 6
-visible_when = { key = "show_windows", values = ["true"] }
-
-[[setting]]
-key = "window_style"
-type = "select"
-label_key = "settings.window_style"
-default = "auto"
-options = [
-    { value = "auto", label_key = "settings.style_auto" },
-    { value = "icons", label_key = "settings.style_icons" },
-    { value = "compact", label_key = "settings.style_compact" },
-    { value = "details", label_key = "settings.style_details" },
-    { value = "preview", label_key = "settings.style_preview" },
-]
-visible_when = { key = "show_windows", values = ["true"] }
-
-[[setting]]
-key = "group_windows"
+key = "always_show_drop_targets"
 type = "bool"
-label_key = "settings.group_windows"
+label_key = "settings.always_show_drop_targets"
+description_key = "settings.always_show_drop_targets_description"
 default = false
-advanced = true
-visible_when = { key = "window_layout", values = ["auto"] }
+visible_when = { key = "drag_windows", values = ["true"] }
 
 [[setting]]
-key = "show_pinned"
+key = "track_usage"
 type = "bool"
-label_key = "settings.show_pinned"
-default = true
+label_key = "settings.track_usage"
+description_key = "settings.track_usage_description"
+default = false
 
 [[setting]]
-key = "show_recent"
-type = "bool"
-label_key = "settings.show_recent"
-default = true
-
-[[setting]]
-key = "recent_limit"
-type = "int"
-label_key = "settings.recent_limit"
-default = 5
-min = 1
-max = 20
-visible_when = { key = "show_recent", values = ["true"] }
-
-[[setting]]
-key = "show_frequent"
-type = "bool"
-label_key = "settings.show_frequent"
-default = true
-
-[[setting]]
-key = "frequent_limit"
-type = "int"
-label_key = "settings.frequent_limit"
-default = 5
-min = 1
-max = 20
-visible_when = { key = "show_frequent", values = ["true"] }
-
-[[setting]]
-key = "show_all"
-type = "bool"
-label_key = "settings.show_all"
-default = true
+key = "reset_statistics"
+type = "string"
+label_key = "settings.reset_statistics"
+description_key = "settings.reset_statistics_description"
+default = ""
 
 [[service]]
 id = "watcher"
