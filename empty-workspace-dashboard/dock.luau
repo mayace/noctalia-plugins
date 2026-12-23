@@ -146,8 +146,24 @@ local function popup(v, windows, entry, width)
     }, content)
 end
 
--- Launch idle pins, focus a single window or open the app menu.
-local function item(v, windows, entry)
+local pinDragType = "dashboard-dock-pin"
+
+-- The host highlights the nearest marker. Limit hit slop to the pinned row by
+-- keeping these zones inside it, away from page arrows and running-only apps.
+local function insertion(v, anchor, side, neighbor)
+    return ui.dropZone({
+        key = side .. ":" .. anchor, accepts = { pinDragType }, value = anchor,
+        width = 6, height = 42, radius = 3, hitSlop = 25,
+        onDrop = function(source, target)
+            if not v.interactive() or source == target or source == neighbor then return end
+            v.movePin(source, target, side)
+        end,
+    }, {})
+end
+
+-- Launch idle pins, focus a single window or open the app menu. Only visible
+-- pins with another destination on this page receive a drag source.
+local function item(v, windows, entry, draggable)
     local app = v.byId[entry.app]
     local count = #entry.windows
     local name = app and app.name or entry.fallback
@@ -157,13 +173,16 @@ local function item(v, windows, entry)
     elseif count > 1 then
         tooltip = name .. " · " .. count .. " windows"
     end
+    local grip = draggable and noctalia.layer.supportsButtonMiddleClick
+        and not noctalia.layer.supportsDragSourceMiddleClick
     local visual = ui.column({
         width = 50, height = 54, align = "center", justify = "center", gap = 3,
         radius = v.dashboardStyle.radius or 10,
         fill = entry.key == v.controls.dockGroup and "primary/0.20" or "surface/0",
     }, {
         styles.countedIcon(v.appIcon(app, "on_surface", 42), 42, count),
-        ui.box({ width = 5, height = 5, radius = 3, fill = count > 0 and "primary" or "surface/0" }),
+        ui.box({ width = grip and 20 or 5, height = 5, radius = 3,
+            fill = count > 0 and "primary" or (grip and "on_surface/0.35" or "surface/0") }),
     })
     -- Noctalia hit-tests the topmost child. Keep the button above the icon and
     -- limit its opacity so the hover fill doesn't obscure the icon or badges.
@@ -194,8 +213,30 @@ local function item(v, windows, entry)
     if app and noctalia.layer.supportsButtonMiddleClick then
         input.onMiddleClick = function() newWindow(v, app) end
     end
+    if draggable and not grip then
+        return ui.dragSource({
+            key = input.key, dragType = pinDragType, payload = entry.app, width = 50, height = 54,
+            tooltip = tooltip .. " · Drag to reorder", onClick = input.onClick, onRightClick = input.onRightClick,
+            onMiddleClick = input.onMiddleClick, focusable = true,
+        }, { visual })
+    end
+    local control
+    if grip then
+        -- Button-only middle-click builds still need a separate drag target.
+        input.height = 42
+        control = ui.column({ width = 50, height = 54 }, {
+            ui.button(input),
+            ui.dragSource({
+                key = "grip:" .. entry.key, dragType = pinDragType, payload = entry.app,
+                width = 50, height = 12, previewAncestor = 2, tooltip = "Drag to reorder " .. name,
+                onClick = input.onClick, onRightClick = input.onRightClick,
+            }, {}),
+        })
+    else
+        control = ui.button(input)
+    end
     return ui.column({ key = "item:" .. entry.key, width = 50, height = 54, gap = -54 }, {
-        visual, ui.button(input),
+        visual, control,
     })
 end
 
@@ -225,14 +266,31 @@ function dock.panel(v, windows, width)
     end
     if pages > 1 then arrow(-1, "chevron-left", "Previous dock apps") end
     local first = (page - 1) * capacity + 1
+    local last = math.min(#entries, first + capacity - 1)
+    local lastPin = math.min(#v.pins, last)
+    -- The custom branch added interactive outputs after layer dragging. Stock
+    -- panel-only builds also expose both UI constructors, so those alone aren't enough.
+    local reorder = lastPin > first and noctalia.layer.supportsInteractiveOutput
+        and ui.dragSource and ui.dropZone
+    local pinItems = {}
     local selected
-    for index = first, math.min(#entries, first + capacity - 1) do
+    for index = first, last do
         local entry = entries[index]
         if index > first and entries[index - 1].pinned and not entry.pinned then
             table.insert(items, ui.box({ width = 1, height = 36, fill = "on_surface/0.35" }))
         end
         if entry.key == v.controls.dockGroup then selected = entry end
-        table.insert(items, item(v, windows, entry))
+        if reorder and entry.pinned then
+            local previous = index > first and entries[index - 1].app or nil
+            table.insert(pinItems, insertion(v, entry.app, "before", previous))
+            table.insert(pinItems, item(v, windows, entry, true))
+            if index == lastPin then
+                table.insert(pinItems, insertion(v, entry.app, "after"))
+                table.insert(items, ui.row({ key = "dock-pins", gap = 0, align = "center" }, pinItems))
+            end
+        else
+            table.insert(items, item(v, windows, entry, false))
+        end
     end
     if pages > 1 then arrow(1, "chevron-right", "Next dock apps") end
     local request = v.controls.dockClose
@@ -244,7 +302,7 @@ function dock.panel(v, windows, width)
     end
     if not selected then v.controls.dockGroup = nil end
     local strip = ui.row({ height = dock.stripHeight, justify = "center", align = "center" }, {
-        ui.row({ key = "dock", paddingH = 12, paddingV = 6, gap = 6, align = "center",
+        ui.row({ key = "dock", paddingH = reorder and 6 or 12, paddingV = 6, gap = 6, align = "center",
             fill = v.dashboardStyle.toolbar, radius = v.dashboardStyle.radius or 22,
             border = v.dashboardStyle.border, borderWidth = 1 }, items),
     })

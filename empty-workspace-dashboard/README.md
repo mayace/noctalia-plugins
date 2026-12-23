@@ -121,6 +121,7 @@ The **Launchpad and Overview dock** keeps pins in their saved order and shows ot
 - **Right-click** any dock icon to open its menu, even if it has one window or none. Choose **New Window**, **Pin to Dock** or **Unpin from Dock**, or select an open window. Apps without a matching desktop entry offer window selection and closing only. To dismiss the inline picker, right-click again on stock builds, choose **Cancel**, type a search or press **Esc** (with shortcut support).
 - **Close Window** requests a normal close for a single window. With multiple windows, choose **Close All Windows (N)**. A centered dialog shows the app and count. Choose **Close All** to proceed, or cancel with **Cancel**, a click outside the dialog or **Esc** (with shortcut support). This includes the app’s windows across all monitors and workspaces, regardless of search or filters. If the set changes, the request is canceled. Apps can still prompt to save changes. Idle pins have no close action.
 - **Middle-click** requests a new window directly on builds with [button middle-click support](#optional-middle-click-support). Both paths prefer the desktop entry’s New Window or New Instance action. Otherwise they launch the app normally, which can focus an existing window for single-instance apps.
+- **Reorder pins:** On custom Noctalia builds with layer drag support and interactive outputs, drag the pinned icon itself. If your build supports middle-click only on buttons, drag the short bar below the icon instead. Release at the highlighted gap to save the new order, or outside the pinned row to cancel. This works within one page, with at least two pins visible, independently of the Umbriel window-drag setting.
 - Unpinning a running app keeps it in the running section until its last window closes. Turn off **Show open windows in Dashboard, Launchpad and Overview** for a pins-only dock.
 
 In Dashboard, click **ⓘ** beside Settings in the top toolbar to enter **Help mode**. The dashboard keeps its visible sections and replaces their contents with a guide to the controls, including window layouts, monitor stickers and usage rankings. Active window options are highlighted. Click **ⓘ** again or press **Esc** (with shortcut support) to return without clearing your search.
@@ -261,6 +262,13 @@ The right-click menu works without a patch. Stock Noctalia v5.7.0 and the keyboa
 
 ```sh
 patch="$PWD/empty-workspace-dashboard/patches/noctalia-button-middle-click.patch"
+git -C "$NOCTALIA_SRC" apply --check "$patch" && git -C "$NOCTALIA_SRC" apply "$patch"
+```
+
+For **whole-icon dragging with middle-click**, the [drag-source patch](patches/noctalia-drag-source-middle-click.patch) extends the button patch on custom `c7af9bc84`. Skip this step if `noctalia.layer.supportsDragSourceMiddleClick` is already available.
+
+```sh
+patch="$PWD/empty-workspace-dashboard/patches/noctalia-drag-source-middle-click.patch"
 git -C "$NOCTALIA_SRC" apply --check "$patch" && git -C "$NOCTALIA_SRC" apply "$patch"
 ```
 

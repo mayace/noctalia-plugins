@@ -114,12 +114,17 @@ step("windows")
 assert(stableOrder() == "editor,chat,browser")
 -- A persisted confirmation must not erase new openings on startup or config reload.
 local writes = 0
+local watchers, savedPins = {}, nil
+api.state.watch = function(key, callback) watchers[key] = callback end
 settings.reset_statistics = "RESET"
 api.pluginDataDir = function() return "/mock" end
 api.readFile = function() return "profile" end
 api.json = {
-    decode = function() return { pins = { "editor" }, stats = { editor = { count = 2, lastOpened = 1 } } } end,
-    encode = function() return "profile" end,
+    decode = function() return { pins = { "editor", "browser", "mail" }, stats = { editor = { count = 2, lastOpened = 1 } } } end,
+    encode = function(profile)
+        savedPins = table.concat(profile.pins, ",")
+        return "profile"
+    end,
 }
 api.writeFile = function() writes = writes + 1 return true end
 api.notify = function() end
@@ -136,4 +141,14 @@ assert(not next(state.profile.stats) and state.profile.pins[1] == "editor" and w
 state.profile.stats.editor = { count = 1, lastOpened = 3 }
 env.onConfigChanged()
 assert(state.profile.stats.editor.count == 1 and writes == before + 1)
+-- Save a completed move once. Repeated, malformed and stale requests are harmless.
+local move = { source = "editor", anchor = "mail", side = "after" }
+before = writes
+watchers.movePin(move)
+assert(writes == before + 1 and savedPins == "browser,mail,editor")
+assert(table.concat(state.profile.pins, ",") == savedPins and state.profile.stats.editor.count == 1)
+watchers.movePin(move)
+watchers.movePin(false)
+watchers.movePin({ source = "mail", anchor = "removed", side = "before" })
+assert(writes == before + 1 and table.concat(state.profile.pins, ",") == savedPins)
 print("Persistence tests passed")

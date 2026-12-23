@@ -200,6 +200,11 @@ local function togglePin(app)
     noctalia.state.set("togglePin", app.id)
 end
 
+-- Request insertion on the indicated side of a visible dock pin, not a page index.
+local function movePin(source, anchor, side)
+    noctalia.state.set("movePin", { source = source, anchor = anchor, side = side })
+end
+
 local hoveredPin
 function onPinHover(state, id)
     hoveredPin = state == "true" and id or nil
@@ -295,7 +300,7 @@ local function view()
         largeTiles = usesDock(), windowMatches = windowMatches, windowIndex = windowIndex, windowFilters = windowFilters,
         render = render, interactive = interactive, fail = fail, searchInput = searchInput, refocus = refocus,
         clearSearch = clearSearch,
-        appIcon = appIcon, togglePin = togglePin, launch = launch, scrolled = scrolled,
+        appIcon = appIcon, togglePin = togglePin, movePin = movePin, launch = launch, scrolled = scrolled,
         lastOpened = lastOpened, openCount = openCount,
     }
 end

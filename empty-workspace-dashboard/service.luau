@@ -68,6 +68,13 @@ noctalia.state.watch("setPinIconsOnly", function(enabled)
     save()
 end)
 
+-- Resolve both IDs against the latest profile in case pins changed during the drag.
+noctalia.state.watch("movePin", function(request)
+    if type(request) == "table" and usage.movePin(profile.pins, request.source, request.anchor, request.side) then
+        save()
+    end
+end)
+
 noctalia.state.watch("togglePin", function(id)
     local index = table.find(profile.pins, id)
     if index then

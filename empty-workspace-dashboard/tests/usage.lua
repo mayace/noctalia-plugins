@@ -276,6 +276,25 @@ assert(usage.setGrouping(prefs5, false, ws[1].scope, ws[1].scopeId, false))
 assert(next(prefs5.workspaceGrouping) == nil)
 assert(usage.setGrouping(prefs5, true, nil, nil, false))
 assert(usage.groupingEnabled(usage.restore(prefs5), true) == false)
+-- Dock drops insert rather than swap, preserving unavailable pins and unrelated order.
+do
+    local order = { "a", "hidden", "b", "c" }
+    assert(usage.movePin(order, "a", "c", "after"))
+    assert(table.concat(order, ",") == "hidden,b,c,a")
+    assert(usage.movePin(order, "c", "hidden", "before"))
+    assert(table.concat(order, ",") == "c,hidden,b,a")
+    assert(usage.movePin(order, "c", "a", "before"))
+    assert(usage.movePin(order, "a", "hidden", "after"))
+    assert(table.concat(order, ",") == "hidden,a,b,c")
+    assert(not usage.movePin(order, "a", "b", "before"))
+    assert(not usage.movePin(order, "b", "a", "after"))
+    assert(not usage.movePin(order, "b", "b", "before"))
+    assert(not usage.movePin(order, "missing", "b", "after"))
+    assert(not usage.movePin(order, "b", "missing", "before"))
+    assert(not usage.movePin(order, "a", "c", "swap"))
+    assert(table.concat(order, ",") == "hidden,a,b,c")
+end
+
 -- Dock pins stay first, and running apps merge across monitors even with grouping off.
 local pins = { { id = "idle" }, { id = "browser" } }
 local dockGroups = {

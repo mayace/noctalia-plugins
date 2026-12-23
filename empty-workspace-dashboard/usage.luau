@@ -445,6 +445,24 @@ function usage.confirmedGroup(groups, request)
     return nil
 end
 
+-- Insert a pin before or after an anchor in the full profile, including unavailable apps.
+-- Return false for stale requests and drops that leave the order unchanged.
+function usage.movePin(pins, source, anchor, side)
+    if source == anchor or (side ~= "before" and side ~= "after") then return false end
+    local from, to
+    for index, id in ipairs(pins) do
+        if id == source then from = index end
+        if id == anchor then to = index end
+    end
+    if not from or not to then return false end
+    if from < to then to = to - 1 end
+    if side == "after" then to = to + 1 end
+    if from == to then return false end
+    table.remove(pins, from)
+    table.insert(pins, to, source)
+    return true
+end
+
 -- Merge running apps across outputs without changing pin order or the source groups.
 -- Unknown app IDs can group together, but unrelated unidentified windows stay separate.
 function usage.dockEntries(pins, groups)

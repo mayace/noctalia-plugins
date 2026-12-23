@@ -1,0 +1,209 @@
+diff --git a/lib/ui/controls/drag_source.cpp b/lib/ui/controls/drag_source.cpp
+index 9123e1111..efeef276b 100644
+--- a/lib/ui/controls/drag_source.cpp
++++ b/lib/ui/controls/drag_source.cpp
+@@ -30,14 +30,20 @@ DragSource::DragSource(DragDropController* controller) : m_controller(controller
+     if (m_controller == nullptr || !m_enabled) {
+       return;
+     }
+-    if (data.button == BTN_RIGHT && data.pressed && m_onRightClick && !m_dragging) {
+-      m_inputArea->setOnClick([this](const InputArea::PointerData& click) {
+-        if (click.button == BTN_RIGHT && m_enabled && m_onRightClick) {
+-          m_onRightClick(click.sceneX, click.sceneY, click.serial, click.time);
+-        }
+-      });
+-    }
+     if (data.button != BTN_LEFT) {
++      // Secondary clicks use normal release hit-testing and never arm a drag.
++      if (data.pressed && !m_dragging) {
++        m_inputArea->setOnClick([this](const InputArea::PointerData& click) {
++          if (!m_enabled || m_dragging) {
++            return;
++          }
++          if (click.button == BTN_RIGHT && m_onRightClick) {
++            m_onRightClick(click.sceneX, click.sceneY, click.serial, click.time);
++          } else if (click.button == BTN_MIDDLE && m_onMiddleClick) {
++            m_onMiddleClick();
++          }
++        });
++      }
+       return;
+     }
+     if (data.pressed) {
+@@ -205,16 +211,26 @@ void DragSource::fireClick() {
+   }
+ }
+ 
+-// Leave right clicks available to ancestors unless the card handles them.
+-// Accept secondary clicks only while a card has a handler.
++// Leave secondary buttons available to ancestors unless the card handles them.
++void DragSource::updateAcceptedButtons() {
++  auto mask = InputArea::buttonMask(BTN_LEFT);
++  if (m_onRightClick) {
++    mask |= InputArea::buttonMask(BTN_RIGHT);
++  }
++  if (m_onMiddleClick) {
++    mask |= InputArea::buttonMask(BTN_MIDDLE);
++  }
++  m_inputArea->setAcceptedButtons(mask);
++}
++
+ void DragSource::setOnRightClick(RightClick handler) {
+   m_onRightClick = std::move(handler);
+-  m_inputArea->setAcceptedButtons(
+-      m_onRightClick ? InputArea::buttonMask({BTN_LEFT, BTN_RIGHT}) : InputArea::buttonMask(BTN_LEFT)
+-  );
+-  if (!m_onRightClick) {
+-    m_inputArea->setOnClick(nullptr);
+-  }
++  updateAcceptedButtons();
++}
++
++void DragSource::setOnMiddleClick(std::function<void()> handler) {
++  m_onMiddleClick = std::move(handler);
++  updateAcceptedButtons();
+ }
+ 
+ void DragSource::setOnHover(std::function<void(bool)> handler) { m_onHover = std::move(handler); }
+diff --git a/lib/ui/controls/drag_source.h b/lib/ui/controls/drag_source.h
+index 6d29989f2..9f69552d0 100644
+--- a/lib/ui/controls/drag_source.h
++++ b/lib/ui/controls/drag_source.h
+@@ -38,6 +38,7 @@ public:
+   // Pass scene coordinates and the input serial directly to native popup requests.
+   using RightClick = std::function<void(float x, float y, std::uint32_t serial, std::uint32_t time)>;
+   void setOnRightClick(RightClick handler);
++  void setOnMiddleClick(std::function<void()> handler);
+   void setOnHover(std::function<void(bool)> handler);
+   void setFocusable(bool focusable);
+   // Optional script handler names; empty names opt out of lifecycle events.
+@@ -79,6 +80,8 @@ private:
+   std::string m_onDragEnd;
+   std::function<void()> m_onClick;
+   RightClick m_onRightClick;
++  std::function<void()> m_onMiddleClick;
++  void updateAcceptedButtons();
+   std::function<void(bool)> m_onHover;
+   Box* m_focusRing = nullptr;
+   float m_sourceOpacity = 1.0F;
+diff --git a/src/scripting/luau_host.cpp b/src/scripting/luau_host.cpp
+index 75dd82393..5ff61c976 100644
+--- a/src/scripting/luau_host.cpp
++++ b/src/scripting/luau_host.cpp
+@@ -2622,6 +2622,9 @@ namespace {
+     // Old hosts only accept onMiddleClick on pixel streams, not ui.button.
+     lua_pushboolean(L, true);
+     lua_setfield(L, -2, "supportsButtonMiddleClick");
++    // Button-only hosts still need separate grips for draggable app icons.
++    lua_pushboolean(L, true);
++    lua_setfield(L, -2, "supportsDragSourceMiddleClick");
+     // Older menu hosts ignore badges, so plugins need a text-only fallback.
+     lua_pushboolean(L, 1);
+     lua_setfield(L, -2, "supportsContextMenuBadges");
+diff --git a/src/scripting/ui/ui_tree_reconciler.cpp b/src/scripting/ui/ui_tree_reconciler.cpp
+index 587792960..ef49031ee 100644
+--- a/src/scripting/ui/ui_tree_reconciler.cpp
++++ b/src/scripting/ui/ui_tree_reconciler.cpp
+@@ -650,7 +650,7 @@ namespace ui {
+           "paddingH",        "paddingV",       "align",      "justify",  "fill",    "radius",      "border",
+           "borderWidth",     "minWidth",       "minHeight",  "dragType", "payload", "enabled",     "tooltip",
+           "previewAncestor", "liftFromLayout", "grabCursor", "onClick",  "clip",    "onDragStart", "onDragEnd",
+-          "onRightClick",    "onHover",        "focusable"
++          "onRightClick",    "onHover",        "focusable",     "onMiddleClick"
+       };
+       static const std::unordered_set<std::string> kDropZone = {
+           "width",       "height",       "flexGrow",  "opacity", "visible", "gap",    "padding",
+@@ -1672,6 +1672,23 @@ namespace ui {
+     const double* width = numProp(desired, "width");
+     const double* height = numProp(desired, "height");
+ 
++    // Both controls must release the middle button when a keyed update drops the callback.
++    const auto wireMiddleClick = [&](auto* control) {
++      if (const auto* middle = callbackProp(desired, "onMiddleClick")) {
++        if (*middle != slot.middleCallbackName) {
++          slot.middleCallbackName = *middle;
++          control->setOnMiddleClick([this, name = *middle] {
++            if (m_sink) {
++              m_sink(ControlCallback{name});
++            }
++          });
++        }
++      } else if (!slot.middleCallbackName.empty()) {
++        slot.middleCallbackName.clear();
++        control->setOnMiddleClick(nullptr);
++      }
++    };
++
+     if (desired.type == "drag_source") {
+       auto* source = static_cast<DragSource*>(node);
+       if (auto error = validateDragDropProps(desired)) {
+@@ -1733,6 +1750,7 @@ namespace ui {
+         warnMistypedOptionalProp(desired, "focusable", "a boolean");
+       }
+       source->setFocusable(focusable != nullptr && *focusable && !slot.callbackName.empty());
++      wireMiddleClick(source);
+       if (const auto* right = callbackProp(desired, "onRightClick")) {
+         if (*right != slot.rightCallbackName) {
+           slot.rightCallbackName = *right;
+@@ -2272,20 +2290,7 @@ namespace ui {
+           }
+         });
+       }
+-      // An updated keyed button may no longer own the middle button.
+-      if (const auto* middle = callbackProp(desired, "onMiddleClick")) {
+-        if (*middle != slot.middleCallbackName) {
+-          slot.middleCallbackName = *middle;
+-          button->setOnMiddleClick([this, name = *middle] {
+-            if (m_sink) {
+-              m_sink(ControlCallback{name});
+-            }
+-          });
+-        }
+-      } else if (!slot.middleCallbackName.empty()) {
+-        slot.middleCallbackName.clear();
+-        button->setOnMiddleClick(nullptr);
+-      }
++      wireMiddleClick(button);
+       if (const std::string* onRightClick = strProp(desired, "onRightClick");
+           onRightClick != nullptr && *onRightClick != slot.rightCallbackName) {
+         slot.rightCallbackName = *onRightClick;
+diff --git a/tests/ui_tree_reconciler_test.cpp b/tests/ui_tree_reconciler_test.cpp
+index 997aacd43..d462e8250 100644
+--- a/tests/ui_tree_reconciler_test.cpp
++++ b/tests/ui_tree_reconciler_test.cpp
+@@ -1705,6 +1705,7 @@ int main() {
+     auto& props = tree.children.front().props;
+     props.emplace("onClick", std::string("click"));
+     props.emplace("onRightClick", std::string("right"));
++    props.emplace("onMiddleClick", std::string("middle"));
+     props.emplace("onHover", std::string("hover"));
+     props.emplace("focusable", true);
+     tree.children.back().props.emplace("onClick", std::string("next"));
+@@ -1735,6 +1736,16 @@ int main() {
+       const auto button = [&](unsigned code, bool down, float dx = 0) {
+         dispatcher.pointerButton(x + dx, y, code, down, 1, 1, false);
+       };
++      // Middle motion must not arm the drag controller or dispatch a left click.
++      button(BTN_MIDDLE, true);
++      dispatcher.pointerMotion(x + 15, y, 1);
++      TEST_CHECK(source->controller()->state() == DragDropController::State::Idle);
++      button(BTN_MIDDLE, false, 2);
++      TEST_CHECK((events == std::vector<std::string>{"hover:true:card", "middle::"}));
++      events.clear();
++      props.erase("onMiddleClick");
++      reconciler.reconcile(host, tree, renderer);
++      TEST_CHECK(children.front().get() == source && !area->acceptsButton(BTN_MIDDLE));
+       // A native popup needs the original press serial and anchor, not the release.
+       dispatcher.pointerButton(x, y, BTN_RIGHT, true, 77, 91, false);
+       dispatcher.pointerMotion(x + 15, y, 1);
+@@ -1744,9 +1755,7 @@ int main() {
+       button(BTN_RIGHT, true);
+       button(BTN_RIGHT, false, 120);
+       dispatcher.pointerMotion(x, y, 1);
+-      TEST_CHECK(
+-          (events == std::vector<std::string>{"hover:true:card", "right::", "hover:false:card", "hover:true:card"})
+-      );
++      TEST_CHECK((events == std::vector<std::string>{"right::", "hover:false:card", "hover:true:card"}));
+       events.clear();
+       button(BTN_LEFT, true);
+       dispatcher.pointerMotion(x + 1, y, 1);
