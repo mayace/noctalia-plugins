@@ -231,6 +231,32 @@ options = [
 visible_when = { key = "show_windows", values = ["true"] }
 
 [[setting]]
+key = "overview_group_hints"
+type = "bool"
+label_key = "settings.overview_group_hints"
+description_key = "settings.overview_group_hints_description"
+default = false
+visible_when = { key = "show_windows", values = ["true"] }
+
+[[setting]]
+key = "overview_group_border_width"
+type = "int"
+label_key = "settings.overview_group_border_width"
+default = 2
+min = 1
+max = 10
+visible_when = { key = "overview_group_hints", values = ["true"] }
+
+[[setting]]
+key = "overview_group_inner_padding"
+type = "int"
+label_key = "settings.overview_group_inner_padding"
+default = 4
+min = 0
+max = 10
+visible_when = { key = "overview_group_hints", values = ["true"] }
+
+[[setting]]
 key = "overview_visible_rows"
 type = "int"
 label_key = "settings.overview_visible_rows"

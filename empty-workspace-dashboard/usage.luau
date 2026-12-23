@@ -349,6 +349,30 @@ function usage.setGrouping(profile, default, scope, id, enabled)
     return true
 end
 
+-- Keep visual grouping consistent with the comparator, including missing workspaces.
+local function windowKeys(card, byId, position)
+    local app = byId[card.app]
+    return {
+        application = string.lower((app and app.name) or card.fallback),
+        title = string.lower(card.title or card.fallback),
+        monitor = card.output, workspace = card.index or math.huge, position = position,
+    }
+end
+
+-- Number consecutive groups in visible sort order, independent of grid row breaks.
+function usage.overviewGroups(cards, chain, byId)
+    local level = (usage.windowSortLevels(chain) or {})[1]
+    if not level or level == "title" or #cards < 2 then return nil end
+    local groups, previous, count = {}, nil, 0
+    for i, card in ipairs(cards) do
+        local key = windowKeys(card, byId, i)[level]
+        if i == 1 or key ~= previous then count = count + 1 end
+        groups[i], previous = count, key
+    end
+    if count > 1 then return groups, level end
+    return nil
+end
+
 -- Sort a view's cards without changing the shared compositor list.
 -- chain is a standalone mode or ordered keys; byId supplies desktop display names.
 function usage.sortedWindows(cards, chain, byId)
@@ -366,13 +390,8 @@ function usage.sortedWindows(cards, chain, byId)
     if not levels then return cards end
     local sorted, keys = {}, {}
     for i, card in ipairs(cards) do
-        local app = byId[card.app]
         sorted[i] = card
-        keys[card] = {
-            application = string.lower((app and app.name) or card.fallback),
-            title = string.lower(card.title or card.fallback),
-            monitor = card.output, workspace = card.index or math.huge, position = i,
-        }
+        keys[card] = windowKeys(card, byId, i)
     end
     table.sort(sorted, function(a, b)
         local left, right = keys[a], keys[b]

@@ -274,19 +274,21 @@ end
 
 -- A positive target fits whole rows before scrolling. Zero keeps adaptive sizing.
 -- Sparse results can use fewer rows and larger previews, up to the same target.
-local function gridSize(count, width, height, target)
-    -- Leave room for scaling and rounding so a full grid doesn't scroll by a few pixels.
-    height = height - 16
-    local available = width - 8 + GAP -- scroll inset and trailing gap
-    local limit = math.min(count, math.max(1, math.floor(available / (236 + GAP))))
+-- gap separates frames; frame reserves stroke plus padding on each side (zero without hints).
+local function gridSize(count, width, height, target, gap, frame)
+    -- Add back the trailing gap, but budget both sides of every frame.
+    local spacing = gap + 2 * frame
+    local available = width - 8 + gap
+    local vertical = height - 16 + gap
+    local limit = math.min(count, math.max(1, math.floor(available / (236 + spacing))))
     local first, minimum = 1, 80
     if target > 0 and count > 0 then
         minimum = 64 -- keep the fallback app icon inside the preview
-        local capacity = math.max(1, math.floor((height + GAP) / (CAPTION + minimum + GAP)))
+        local capacity = math.max(1, math.floor(vertical / (CAPTION + minimum + spacing)))
         local visible = math.min(target, capacity)
         if math.ceil(count / limit) >= visible then
-            local rowHeight = math.floor((height + GAP) / visible) - GAP
-            local tileWidth = math.min(800, math.floor(available / limit) - GAP)
+            local rowHeight = math.floor(vertical / visible) - spacing
+            local tileWidth = math.min(800, math.floor(available / limit) - spacing)
             return limit, tileWidth, math.max(minimum, rowHeight - CAPTION)
         end
         first = math.ceil(count / visible)
@@ -294,8 +296,8 @@ local function gridSize(count, width, height, target)
     local columns, tileWidth, imageHeight = 1, 0, 0
     for n = first, limit do
         local rows = math.ceil(count / n)
-        local w = math.min(800, math.floor(available / n) - GAP)
-        local h = math.min(math.floor((w - 16) * 9 / 16), math.floor((height + GAP) / rows) - GAP - CAPTION)
+        local w = math.min(800, math.floor(available / n) - spacing)
+        local h = math.min(math.floor((w - 16) * 9 / 16), math.floor(vertical / rows) - spacing - CAPTION)
         if h > imageHeight or (n == limit and imageHeight < minimum) then
             columns, tileWidth, imageHeight = n, w, h
         end
@@ -426,6 +428,63 @@ local function emptyState(v, stickers, width)
     })
 end
 
+local HINT_GAP = 6
+
+-- Only the last group on a row can continue. Measure its overlap with the
+-- next row's first group in grid coordinates, including final-row centering.
+local function rowJoin(groups, last, columns, pitch, left, right, stroke)
+    if groups[last] ~= groups[last + 1] then return nil end
+    local count = math.min(columns, #groups - last)
+    local run = 1
+    while run < count and groups[last + run + 1] == groups[last] do run += 1 end
+    local offset = (columns - count) * pitch / 2
+    local start = math.max(left, offset)
+    local finish = math.min(right, offset + run * pitch - HINT_GAP)
+    if finish - start > 2 * stroke then return { left = start, right = finish } end
+end
+
+-- Leave an opening between the two vertical strokes of a row connection.
+local function hintEdge(left, right, join, color, stroke)
+    local function line(width)
+        return ui.box({ width = width, height = stroke, fill = color, radius = 0 })
+    end
+    if not join then return line(right - left) end
+    return ui.row({ gap = join.right - join.left - 2 * stroke }, {
+        line(join.left - left + stroke), line(right - join.right + stroke),
+    })
+end
+
+-- Fit both connecting strokes into the existing gap without covering cards.
+local function hintBridge(join, width, color, stroke)
+    local function side()
+        return ui.box({ width = stroke, height = HINT_GAP, fill = color, radius = 0 })
+    end
+    return ui.row({ justify = "center" }, {
+        ui.spacer({ width = join.left, flexGrow = 0 }), side(),
+        ui.spacer({ width = join.right - join.left - 2 * stroke, flexGrow = 0 }), side(),
+        ui.spacer({ width = width - join.right, flexGrow = 0 }),
+    })
+end
+
+-- Reserve the same frame (stroke plus inner padding) for rounded and connected segments.
+local function groupSegment(cells, color, radius, stroke, frame, height, left, right, above, below)
+    -- Keep card centers aligned across rows even where no border separates adjacent cards.
+    local cardGap = HINT_GAP + 2 * frame
+    if not above and not below then
+        return ui.row({ gap = cardGap, padding = frame, radius = (radius or 14) + frame,
+            border = color, borderWidth = stroke }, cells)
+    end
+    local inset = frame - stroke
+    local function side()
+        return ui.box({ width = stroke, height = height + 2 * inset, fill = color, radius = 0 })
+    end
+    return ui.column({ gap = 0 }, {
+        hintEdge(left, right, above, color, stroke),
+        ui.row({ gap = inset, align = "center" }, { side(), ui.row({ gap = cardGap }, cells), side() }),
+        hintEdge(left, right, below, color, stroke),
+    })
+end
+
 -- Subtract navigation from the width and height allocated by Launchpad.
 local function grid(v, windows, width, height)
     local cards = v.windowMatches
@@ -434,20 +493,52 @@ local function grid(v, windows, width, height)
     local filters, filterHeight, rail = navigation(v, windows, width, stickers, mode)
     local reserved = filterHeight > 0 and (filterHeight + 8) or 0
     local target = noctalia.getConfig("overview_visible_rows") or 3
-    local columns, tileWidth, imageHeight = gridSize(#cards, width - rail, height - reserved, target)
-    local rows, cells = {}, {}
+    local groups, level, borderWidth
+    if noctalia.getConfig("overview_group_hints") then
+        groups, level = usage.overviewGroups(cards, v.profile.overviewWindowSort, v.byId)
+    end
+    local gap, frame = GAP, 0
+    if groups then
+        borderWidth = noctalia.getConfig("overview_group_border_width") or 2
+        frame = borderWidth + (noctalia.getConfig("overview_group_inner_padding") or 4)
+        gap = HINT_GAP
+    end
+    local columns, tileWidth, imageHeight = gridSize(#cards, width - rail, height - reserved, target, gap, frame)
+    local pitch = tileWidth + 2 * frame + gap
+    local above, bridge
+    local rows, cells, segment = {}, {}, {}
     for index, card in ipairs(cards) do
-        table.insert(cells, tile(v, windows, card, tileWidth, imageHeight, index == v.windowIndex,
-            stickers and stickers[card.output]))
-        if #cells == columns or index == #cards then
-            table.insert(rows, ui.row({ gap = GAP, justify = "center" }, cells))
+        local sticker = stickers and stickers[card.output]
+        local rowEnd = index % columns == 0 or index == #cards
+        table.insert(groups and segment or cells, tile(v, windows, card, tileWidth, imageHeight,
+            index == v.windowIndex, sticker))
+        if groups and (rowEnd or groups[index] ~= groups[index + 1]) then
+            local group = groups[index]
+            local color = level == "monitor" and sticker and sticker.fill or (group % 2 == 1 and "primary" or "on_surface")
+            local column = (index - 1) % columns
+            local count = math.min(columns, #cards - index + column + 1)
+            local right = ((columns - count) / 2 + column + 1) * pitch - gap
+            local left = right - #segment * pitch + gap
+            local below = rowEnd and rowJoin(groups, index, columns, pitch, left, right, borderWidth)
+            table.insert(cells, groupSegment(segment, color, v.dashboardStyle.radius, borderWidth, frame,
+                imageHeight + CAPTION, left, right, above, below))
+            if below then bridge = hintBridge(below, columns * pitch - gap, color, borderWidth) end
+            above = below
+            segment = {}
+        end
+        if rowEnd then
+            table.insert(rows, ui.row({ gap = gap, justify = "center" }, cells))
+            if groups and index < #cards then
+                table.insert(rows, bridge or ui.spacer({ height = gap, flexGrow = 0 }))
+                bridge = nil
+            end
             cells = {}
         end
     end
     local selected = cards[v.windowIndex]
     -- Center empty results in the viewport rather than inside scrollable content.
     local results = #cards == 0 and emptyState(v, stickers, width - rail)
-        or ui.scroll({ key = "overview-windows:" .. mode, flexGrow = 1, gap = GAP,
+        or ui.scroll({ key = "overview-windows:" .. mode, flexGrow = 1, gap = groups and 0 or gap,
             revealKey = selected and ("card:" .. selected.id) }, rows)
     if not filters then return results end
     local container = { key = "overview-grid:" .. mode, flexGrow = 1, gap = rail > 0 and GAP or 8 }

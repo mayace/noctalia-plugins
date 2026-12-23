@@ -399,6 +399,15 @@ do
     assert(order("default") == "12345")
     local chain = "application,monitor,workspace,title"
     local sorted = usage.sortedWindows(source, chain, catalog)
+    local function hints(mode)
+        local groups = usage.overviewGroups(usage.sortedWindows(source, mode, catalog), mode, catalog)
+        return groups
+    end
+    assert(table.concat(hints(chain)) == "11233")
+    assert(table.concat(hints("monitor,application")) == "11112")
+    assert(table.concat(hints("workspace,monitor")) == "11123")
+    assert(not hints("title,monitor") and not hints("default") and not hints("stable"))
+    assert(not usage.overviewGroups({ source[1], source[3] }, "monitor", catalog))
     local expanded = usage.applicationCards(sorted, { ["desktop:b"] = true })
     assert(expanded[1].app == "b" and expanded[2].id == "5" and expanded[3].id == "2")
     assert(usage.restore({ windowSort = chain }).windowSort == chain)

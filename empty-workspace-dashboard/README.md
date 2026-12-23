@@ -90,6 +90,8 @@ A dot marks windows on the displayed workspace, even if another window covers th
 
 In **Overview → Windows**, click the **sort button** to the right of the tabs. Choose up to four levels in priority order, for example **Monitor → Workspace → Application → Window title**. Click a numbered level to remove it. The same tie-breakers as Dashboard apply. **Reset** restores compositor order (most recently focused first on Umbriel). Click the sort button again to close the menu.
 
+Enable **Highlight window groups in Overview** to outline groups when sorting first by Monitor, Workspace or Application. Set **Overview group border width (px)** to 1–10 (default **2**) and **Overview group inner padding (px)** to 0–10 (default **4**) for the space between each outline and its cards. The grid reserves space for both settings only when distinct groups are outlined, leaving 6 px between groups. The outlines have no background fill. When a group wraps onto the next row, its outlines connect where the two segments overlap. Segments that don’t overlap keep separate outlines.
+
 Choose **Stable** instead of a sort chain to keep windows in first-seen order. New windows appear at the end and closed windows leave no gaps. Focus changes, workspace moves and searches do not change the underlying order. Overview saves its sort choice independently of Dashboard, Apps and the dock. The first-seen order starts fresh when the plugin service restarts.
 
 **Overview visible rows** targets **3** full rows before scrolling. Choose **1–6** in plugin settings, or **0** for Auto. The grid uses fewer rows when space is tight or there are fewer matches. It accounts for the dock and navigation layout; temporary menus can cover part of the grid without resizing cards.
