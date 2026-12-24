@@ -1,6 +1,9 @@
 local compositor = require("./compositor.luau")
 if not compositor.subscribe then return end
 
+-- Serve Desktop listings only when a layer requests one.
+require("./desktop.luau").serve()
+
 local usage = require("./usage.luau")
 local workspaces, windows, layers
 local shown

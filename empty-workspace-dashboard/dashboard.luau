@@ -37,6 +37,11 @@ local failure
 local launching = false
 local lastLaunch = 0
 local render
+local desktop = require("./desktop.luau").new(function() render() end)
+
+local function showingDesktop()
+    return layout == "overview" and controls.overviewTab == "desktop"
+end
 
 -- Resolve both fills from the same bar, even with a custom dashboard opacity.
 local function dashboardFills()
@@ -213,19 +218,25 @@ end
 
 -- The grid and both cards share the list's icon lookup budget and cache.
 local lookups, pendingIcons
+
+-- Reserve time for catalog and preview updates. Nil defers a lookup; false is a miss.
+local function lookupIcon(name, size)
+    if lookups >= 4 then
+        pendingIcons = true
+        return nil
+    end
+    lookups = lookups + 1
+    return noctalia.appIconPath(name, size) or false
+end
+
+-- Render cached app icons at the resolution required by the current layout.
 local function appIcon(app, color, size)
     size = size or 28
     -- Avoid upscaling cached list icons in Launchpad's larger tiles.
     local large = usesDock()
     local cache = large and "largeIconPath" or "iconPath"
     if app and app[cache] == nil then
-        -- Leave CPU budget for catalog updates and asynchronous preview renders.
-        if lookups < 4 then
-            lookups = lookups + 1
-            app[cache] = noctalia.appIconPath(app.icon, large and 64 or 28) or false
-        else
-            pendingIcons = true
-        end
+        app[cache] = lookupIcon(app.icon, large and 64 or 28)
     end
     return app and app[cache] and ui.image({ path = app[cache], width = size, height = size, fit = "contain" })
         or ui.glyph({ name = "apps", size = large and size or math.min(size, 24), color = color })
@@ -244,7 +255,8 @@ end
 local function searchInput()
     return ui.input({
         key = "search-" .. searchId, value = query, focus = focusSearch, flexGrow = layout ~= "compact" and 1 or nil,
-        placeholder = (layout == "dashboard" or layout == "overview") and "Search applications and windows…" or "Search applications…",
+        placeholder = showingDesktop() and noctalia.tr("desktop.search")
+            or (layout == "dashboard" or layout == "overview") and "Search applications and windows…" or "Search applications…",
         onChange = function(text)
             controls.dockGroup, controls.windowId, controls.windowMenu = nil, nil, nil
             query = text
@@ -252,7 +264,9 @@ local function searchInput()
             render()
         end,
         onSubmit = function()
-            if windowMatches then
+            if showingDesktop() then
+                desktop.submit()
+            elseif windowMatches then
                 local card = windowMatches[windowIndex]
                 if card then windows.focus(card.id) end
             elseif matches[selected] then
@@ -297,6 +311,7 @@ local function view()
         query = query, scores = scores, pins = pins, hoveredPin = hoveredPin, recent = recent, frequent = frequent,
         allWindows = allWindows, openWindows = openWindows, failure = failure,
         openingStickers = openingStickers,
+        desktop = showingDesktop() and desktop or nil, lookupIcon = lookupIcon,
         largeTiles = usesDock(), windowMatches = windowMatches, windowIndex = windowIndex, windowFilters = windowFilters,
         render = render, interactive = interactive, fail = fail, searchInput = searchInput, refocus = refocus,
         clearSearch = clearSearch,
@@ -318,10 +333,11 @@ local function saveSession()
     local appKey = item and item.key
     if not catalog then appId, appKey = saved.appId, saved.appKey end
     if saved.query == query and saved.appId == appId and saved.appKey == appKey
-        and saved.overviewApps == controls.overviewApps and saved.overviewScope == controls.overviewScope
+        and saved.overviewTab == controls.overviewTab and saved.desktopUri == desktop.uri
+        and saved.overviewScope == controls.overviewScope
         and saved.windowId == controls.windowId then return end
     saved = {
-        query = query, appId = appId, appKey = appKey, overviewApps = controls.overviewApps,
+        query = query, appId = appId, appKey = appKey, overviewTab = controls.overviewTab, desktopUri = desktop.uri,
         overviewScope = controls.overviewScope, windowId = controls.windowId,
     }
     noctalia.state.set(sessionKey, saved)
@@ -329,6 +345,7 @@ end
 
 -- Keep the host layer and input lifecycle independent of the selected layout.
 render = function()
+    desktop.update(visible and showingDesktop(), query)
     if not visible then
         controls.dockClose = nil
         layer.setNeedsFrameTick(false)
@@ -345,7 +362,7 @@ render = function()
     if layout == "overview" then
         local scope
         windowMatches, windowIndex, windowFilters, scope = usage.overviewSelection(
-            allWindows, openWindows, controls.overviewApps, controls.windowId, controls.overviewScope,
+            allWindows, openWindows, controls.overviewTab ~= "windows", controls.windowId, controls.overviewScope,
             profile.overviewWindowSort, byId, profile.overviewOutputOrder)
         if windowMatches then
             controls.overviewScope = scope
@@ -415,7 +432,9 @@ function onKey(chord, pressed, repeated)
         return
     end
     if chord == "ctrl+shift+p" then
-        if not repeated and not windowMatches and matches[selected] then togglePin(matches[selected].app) end
+        if not repeated and not showingDesktop() and not windowMatches and matches[selected] then
+            togglePin(matches[selected].app)
+        end
         return
     elseif chord == "Escape" then
         if repeated then return end
@@ -427,6 +446,8 @@ function onKey(chord, pressed, repeated)
         end
         clearSearch()
         return
+    elseif showingDesktop() then
+        desktop.move((chord == "Down" or chord == "ctrl+n") and 1 or -1)
     elseif windowMatches then
         if #windowMatches == 0 then return end
         local forward = chord == "Down" or chord == "ctrl+n"
@@ -498,7 +519,8 @@ end)
 local function restoreSession()
     saved = sessionKey and noctalia.state.get(sessionKey) or saved
     query = saved.query or ""
-    controls.overviewApps = saved.overviewApps
+    controls.overviewTab = saved.overviewTab or "windows"
+    desktop.uri = saved.desktopUri
     controls.overviewScope = saved.overviewScope
     controls.windowId = saved.windowId
     filter()
@@ -544,6 +566,7 @@ local function watchPersistentViews()
             windows.reset(workspace ~= id)
         end
         if id and id ~= workspace then
+            desktop.update(false)
             restoreSession()
             refocus()
         end
@@ -563,6 +586,7 @@ local function start(isPassive)
             if outputs[outputName] == workspace then return end
             workspace = outputs[outputName]
             visible = workspace ~= nil
+            desktop.update(false)
             if visible then restoreSession() end
             render()
         end)

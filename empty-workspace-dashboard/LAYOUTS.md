@@ -7,7 +7,7 @@ A **layout** determines what occupies the workspace and how users navigate it. A
 | Compact | Find an app by typing | Available, default |
 | Dashboard | Browse apps and windows together | Available |
 | Launchpad | Browse a spacious application grid | Available |
-| Overview | Switch between open windows | Available |
+| Overview | Switch windows, launch apps or open Desktop items | Available |
 
 ## Compact — search first
 
@@ -54,14 +54,14 @@ The macOS-inspired grid uses large labeled icons and centered search. Usage rank
 
 ```text
                  [ Search… ]
-              [ Windows | Apps ]
+         [ Windows | Apps | Desktop ]
          [ All (4)  WS 1 (2)  WS 2 (2) ]
      [ Window on WS 1 ] [ Window on WS 2 ]
      [ Window on WS 1 ] [ Window on WS 2 ]
            [ Pins • (2) | Running • ]
 ```
 
-This GNOME Activities-inspired layout shows individual windows across workspaces and monitors. The grid targets three full rows by default, with scrolling for overflow. It adapts to the available height after navigation and the dock, reducing the target for small panels or sparse results. Set Overview visible rows to 0 for automatic sizing. Cards show a title, app and workspace, with monitor badges on multi-output setups. Optional previews fall back to app icons. Click or press Enter to focus, hover for the close button, or right-click for window actions. These float at the pointer on builds with `layer.openContextMenu` and replace the tabs otherwise. Supported destinations include the current empty workspace and other monitors’ active workspaces. Apps reuses Launchpad’s grid. Both views share a query and dock. When no windows exist or window display is disabled, Apps becomes the fallback. A query or filter with no matches leaves Windows active. Monitor and workspace filters narrow only the window grid. Their counts reflect the search across all workspaces. Capsules wrap monitor groups as units, with internal wrapping for oversized groups. Hierarchical shows just the selected monitor’s workspaces, expanding to all groups during a drag. Sidebar reserves a scrollable left column. The navigation button cycles arrangements without changing the search or scope. With Umbriel drag support enabled, workspace buttons also accept window drops.
+This GNOME Activities-inspired layout shows individual windows across workspaces and monitors. The grid targets three full rows by default, with scrolling for overflow. It adapts to the available height after navigation and the dock, reducing the target for small panels or sparse results. Set Overview visible rows to 0 for automatic sizing. Cards show a title, app and workspace, with monitor badges on multi-output setups. Optional previews fall back to app icons. Click or press Enter to focus, hover for the close button, or right-click for window actions. These float at the pointer on builds with `layer.openContextMenu` and replace the tabs otherwise. Supported destinations include the current empty workspace and other monitors’ active workspaces. Apps reuses Launchpad’s grid. Desktop shows a folders-first grid of XDG Desktop items with its own sort controls and an Open Desktop button. All three views share a query and dock. When no windows exist or window display is disabled, Windows falls back to Apps without overriding Desktop. A query or filter with no matches leaves Windows active. Monitor and workspace filters narrow only the window grid. Their counts reflect the search across all workspaces. Capsules wrap monitor groups as units, with internal wrapping for oversized groups. Hierarchical shows just the selected monitor’s workspaces, expanding to all groups during a drag. Sidebar reserves a scrollable left column. The navigation button cycles arrangements without changing the search or scope. With Umbriel drag support enabled, workspace buttons also accept window drops.
 
 ## Styles and window options
 

@@ -1,5 +1,6 @@
 local apps = require("./apps.luau")
 local toolbar = require("./toolbar.luau")
+local desktopGrid = require("./desktop_grid.luau")
 
 local launchpad = { rowHeight = apps.largeHeight + apps.rowGap, tabHeight = 32 }
 local PAD, GAP = 24, 16
@@ -18,7 +19,11 @@ local function header(v)
     local wide = v.controls.choosingLayout
     local side = math.max(180, math.floor((v.dashboardWidth - 2 * PAD - 440) / 2))
     local sort = {}
-    if not v.windowMatches and noctalia.getConfig("show_all") and not wide then apps.addSortButtons(v, sort) end
+    if not wide and v.desktop then
+        sort = desktopGrid.sortButtons(v.desktop, v.refocus)
+    elseif not wide and not v.windowMatches and noctalia.getConfig("show_all") then
+        apps.addSortButtons(v, sort)
+    end
     return ui.row({ height = v.windowMatches and HEADER or nil, align = "center", gap = 12 }, {
         ui.row({ width = wide and 0 or side, align = "center", gap = 4 }, sort),
         v.searchInput(),
@@ -37,12 +42,20 @@ function launchpad.panel(v, windows, switcher, windowGrid)
         local height = v.dashboardHeight - 2 * PAD - HEADER - launchpad.tabHeight - FOOTER - 3 * GAP
         if strip then height = height - dock.stripHeight - GAP end
         table.insert(content, windowGrid(v, windows, width, height))
+    elseif v.desktop then
+        table.insert(content, desktopGrid.render(v.desktop, {
+            columns = launchpad.gridColumns(v.dashboardWidth), width = apps.largeWidth, height = apps.largeHeight,
+            gap = apps.largeGap, radius = v.dashboardStyle.radius, iconsOnly = v.profile.overviewIconsOnly,
+            lookup = v.lookupIcon,
+        }))
     else
         table.insert(content, apps.grid(v, launchpad.gridColumns(v.dashboardWidth)))
     end
     if strip then table.insert(content, strip) end
     local hint = "↑ ↓ Select   ·   Enter Open   ·   Ctrl+Shift+P Pin   ·   Esc Clear"
-    if v.controls.windowMenu then
+    if v.desktop then
+        hint = noctalia.tr("desktop.hint")
+    elseif v.controls.windowMenu then
         hint = "Choose an action   ·   Esc Cancel"
     elseif v.windowMatches then
         hint = "↑ ↓ Select   ·   Enter Focus   ·   Right-click Actions   ·   Esc Clear"
@@ -50,10 +63,11 @@ function launchpad.panel(v, windows, switcher, windowGrid)
     if v.controls.dockGroup and not v.controls.dockClose then
         hint = "Right-click the icon or choose Cancel to close"
     end
+    local failure = (v.desktop and v.desktop.failure) or v.failure
     table.insert(content, ui.row({ height = v.windowMatches and FOOTER or nil, align = "center", justify = "center" }, {
         ui.label({
-            text = v.failure or hint,
-            color = v.failure and "error" or "on_surface_variant", fontSize = 12, maxLines = 1,
+            text = failure or hint,
+            color = failure and "error" or "on_surface_variant", fontSize = 12, maxLines = 1,
         }),
     }))
     local panel = ui.column({

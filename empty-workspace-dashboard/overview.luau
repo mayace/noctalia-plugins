@@ -1,6 +1,7 @@
 local launchpad = require("./launchpad.luau")
 local usage = require("./usage.luau")
 local sort = require("./window_sort.luau")
+local desktopGrid = require("./desktop_grid.luau")
 local overview = {}
 local GAP, CAPTION, SIDEBAR = 12, 66, 192
 local modes = {
@@ -18,13 +19,15 @@ end
 
 -- Switch content without replacing the workspace query or the app selection.
 local function switcher(v)
-    local function tab(label, apps)
-        local active = apps == (v.windowMatches == nil)
+    -- Apps is the effective fallback when Windows has no source windows.
+    local current = v.desktop and "desktop" or (v.windowMatches and "windows" or "apps")
+    local function tab(label, name)
+        local active = name == current
         return ui.button({
-            key = "overview:" .. label, text = label, controlSize = "sm",
-            variant = active and "primary" or "ghost", enabled = apps or #v.allWindows > 0,
+            key = "overview:" .. name, text = label, controlSize = "sm",
+            variant = active and "primary" or "ghost", enabled = name ~= "windows" or #v.allWindows > 0,
             onClick = function()
-                v.controls.overviewApps = apps
+                v.controls.overviewTab = name
                 v.controls.dockGroup = nil
                 v.refocus()
                 v.render()
@@ -63,12 +66,13 @@ local function switcher(v)
             end,
         }))
     end
+    if v.desktop then table.insert(actions, desktopGrid.folderButton(v.desktop, launchpad.tabHeight)) end
     local icons = v.profile.overviewIconsOnly
     table.insert(actions, ui.button({
         key = "overview:icons-only", glyph = icons and "list-details" or "layout-grid", controlSize = "sm",
         width = launchpad.tabHeight, height = launchpad.tabHeight,
         variant = icons and "primary" or "ghost",
-        tooltip = icons and "Show window titles and app grid labels" or "Hide window titles and app grid labels",
+        tooltip = icons and "Show window titles and grid labels" or "Hide window titles and grid labels",
         onClick = function()
             v.refocus()
             noctalia.state.set("setOverviewIconsOnly", not icons)
@@ -79,7 +83,7 @@ local function switcher(v)
     return ui.row({ height = launchpad.tabHeight, align = "center" }, {
         ui.spacer({ width = side, flexGrow = 0 }),
         ui.row({ flexGrow = 1, gap = 6, justify = "center", align = "center" }, {
-            tab("Windows", false), tab("Apps", true),
+            tab("Windows", "windows"), tab("Apps", "apps"), tab(noctalia.tr("desktop.tab"), "desktop"),
         }),
         ui.row({ width = side, gap = 6, justify = "end", align = "center" }, actions),
     })
@@ -623,7 +627,7 @@ local function grid(v, windows, width, height)
     return ui.column(container, { filters, results })
 end
 
--- Reuse Launchpad's search, app grid, dock and footer in both views.
+-- Reuse Launchpad's search, grid space, dock and footer across tabs.
 function overview.panel(v, windows)
     local selected = v.controls.windowMenu and v.windowMatches[v.windowIndex]
     local controls = selected and menu(v, windows, selected) or switcher(v)

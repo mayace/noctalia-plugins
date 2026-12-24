@@ -25,7 +25,7 @@ bin=${bin:-noctalia}
 command -v "$bin" >/dev/null || fail 'Noctalia not found. Set NOCTALIA_BIN to the running executable.'
 [[ -x /usr/bin/python3 ]] || fail 'Missing /usr/bin/python3'
 /usr/bin/python3 apps.py list >/dev/null || fail 'Cannot load applications. Check Python, PyGObject and GIO.'
-for file in plugin.toml previews.py active.luau passive.luau dashboard.luau \
+for file in plugin.toml previews.py desktop.py desktop.luau desktop_grid.luau active.luau passive.luau dashboard.luau \
     compact.luau dashboard_layout.luau launchpad.luau overview.luau dock.luau confirmation.luau context_menu.luau apps.luau toolbar.luau windows.luau window_sort.luau styles.luau \
     compositor.luau umbriel.luau niri.luau visibility.luau service.luau usage.luau translations/en.json; do
     [[ -r $file ]] || fail "Missing $file"
@@ -35,7 +35,7 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 manifest="$stage/plugin.toml"
 sed 's/^# capture_keys =/capture_keys =/' plugin.toml > "$manifest"
-cp -r ./*.luau apps.py previews.py translations "$stage/"
+cp -r ./*.luau apps.py previews.py desktop.py translations "$stage/"
 if lint=$("$bin" plugins lint "$stage" 2>&1); then
     printf '%s\n' "$lint"
 elif [[ $lint == *"layer entry 'dashboard': unknown key 'capture_keys'"* ]]; then
@@ -60,7 +60,7 @@ if grep -qE "^$id .* enabled( |$)" <<<"$plugins"; then
 fi
 
 install -d "$dest/translations"
-install -m 644 "$manifest" ./*.luau apps.py previews.py "$dest/"
+install -m 644 "$manifest" ./*.luau apps.py previews.py desktop.py "$dest/"
 install -m 644 translations/*.json "$dest/translations/"
 "$bin" msg config-reload
 "$bin" msg plugins enable "$id"

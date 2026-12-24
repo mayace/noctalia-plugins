@@ -2,6 +2,28 @@
 
 See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md) for installation and behavior. `dashboard.luau` controls all four layouts. `dashboard_layout.luau` draws **only Dashboard**.
 
+## Overview Desktop tab — integration research (2026-12-23)
+
+The third tab shows the files and folders directly inside the user's XDG Desktop directory, not the installed `.desktop` application catalog. The dashboard displays and opens items; the user's file manager handles browsing and file operations.
+
+| Option | Finding |
+| --- | --- |
+| A · Noctalia alone | `luau_listDir` in Noctalia's `src/scripting/luau_host.cpp` returns entry names only. It doesn't supply types, themed icons or modification times. |
+| B · Python + GIO (chosen) | Reuse the PyGObject dependency and asynchronous helper pattern from `apps.py`. GLib resolves the localized Desktop path; GIO enumerates entries, provides metadata and opens URIs with the user's default handlers. No Luciole-specific build or background service is needed. |
+| C · Extend Luciole | Adding a JSON listing command or D-Bus listing interface would require maintaining a custom file manager build for capabilities already available through GIO. |
+
+### What Luciole can provide
+
+- `src/app/cli.cpp` accepts a directory path or URI, but exposes no directory listing command. `src/fs/directory_entries.cpp` and `src/fs/directory_watch.cpp` are internal C++ implementations, not plugin APIs. Luciole's `SCOPE.md` assigns desktop icons to the shell.
+- `src/app/file_manager_service.cpp` implements `org.freedesktop.FileManager1`: `ShowFolders` opens folders, `ShowItems` reveals items and `ShowItemProperties` requests properties. These are UI actions, not metadata queries. A future context menu should handle a missing service; the D-Bus provider need not be the default directory handler.
+- Luciole uses the shared freedesktop thumbnail cache. A later version could reuse valid cached thumbnails, falling back to MIME icons on a miss. No embedded Luciole view is needed.
+
+### Reusing Desktop in a layer
+
+- Include `desktop.py`, `desktop.luau`, `desktop_grid.luau` and the `desktop.*` translation keys. Neither Luau module imports the dashboard, compositor, dock or app catalog. Register `desktop.serve()` once in the plugin service. It answers `desktopRequest` by publishing the latest helper result to `desktopListing` in plugin memory.
+- Create one `model = desktop.new(redraw)` per layer. Call `model.update(visible, query)` on render, including `false` when hiding. Entering the view requests a listing; typing and sorting work locally. Route selection through `model.move(delta)` and `model.submit()`. Keep `model.uri` in session memory only. Surface `model.failure` for open errors.
+- Compose `desktopGrid.render(model, options)` with `columns`, tile `width`, `height`, `gap`, optional `radius` and `iconsOnly`. Omit `lookup` for standard themed icons or pass a budgeted `(name, size)` lookup returning a path, `false` for missing or `nil` to retry next frame. Hosts that defer lookups schedule the redraw. Place `sortButtons(model, refocus)` and `folderButton(model, size)` independently.
+
 ## File map
 
 | File | Responsibility |
@@ -16,7 +38,10 @@ See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md
 | `compact.luau` | Compose Compact's header, search, result rows and hint. |
 | `dashboard_layout.luau` | Compose Dashboard's cards and footer; allocate space for pins, windows, rankings and the app grid. |
 | `launchpad.luau` | Compose the shared search header, app grid, dock and footer for Launchpad and Overview. |
-| `overview.luau` | Switch between Windows and Apps, size the grid by match count and render badges and the window action menu. `usage.overviewSelection` counts search results per monitor and workspace, then filters by stable ID and restores the selected window. `usage.navigationGroups` arranges the same filters for Capsules, Hierarchical and Sidebar. No matches is distinct from the Apps fallback. |
+| `desktop.py` | Resolve the XDG Desktop, enumerate visible direct children and open URIs through GIO. |
+| `desktop.luau` | Share asynchronous listings and manage per-layer filtering, sorting, selection and opening. |
+| `desktop_grid.luau` | Render the file grid, themed icons, empty states and toolbar controls. |
+| `overview.luau` | Switch between Windows, Apps and Desktop, size the grid by match count and render badges and the window action menu. `usage.overviewSelection` counts search results per monitor and workspace, then filters by stable ID and restores the selected window. `usage.navigationGroups` arranges the same filters for Capsules, Hierarchical and Sidebar. No matches is distinct from the Apps fallback. |
 | `context_menu.luau` | Build native menus during direct right-click callbacks. Reuse `windows.outputStickers()` for move destinations only when `noctalia.layer.supportsContextMenuBadges` is available. Return false for missing support, oversized menus or rejected requests so callers keep the inline chooser. |
 | `confirmation.luau` | Keep the shared Launchpad/Overview panel mounted under a centered modal. Block background focus and pointer input. The caller owns request lifetime, cancellation and action validation. |
 | `dock.luau` | Page pins and running apps, handle dock clicks and inline menus, and resolve native actions against current pins and window membership. Delegate focus and window selection to `windows.luau`. |
@@ -33,7 +58,7 @@ See [Layouts](LAYOUTS.md) for the design of each launcher and [README](README.md
 1. The service publishes `catalog`, `profile`, `areas` and `openWindows` via `noctalia.state`. Layers send requests such as `togglePin` and `setLayout` back to the service. Only the service writes `profile.json`.
 2. The controller filters results and builds a render snapshot (`v`) containing the current data, dimensions and callbacks. The toolbar shares a small mutable `controls` table with keyboard handlers. Search stays in the controller because its keyed input must retain focus through redraws.
 3. `windows.begin` clears frame-local candidates. Dashboard builds the window section. Launchpad and Overview use `usage.dockEntries` to merge unfiltered `allWindows` with visible pins, independent of Dashboard grouping. The dock chooser uses focus-only cards. `windows.snapshot` deduplicates its preview requests with Overview’s main grid. `windows.finish` reconciles preview requests even after the chooser closes or the layout changes. The controller applies output opacity and submits the final tree to the layer.
-4. On supported hosts the same layer can change from focused to passive without being recreated. Keep input and capture checks live, not captured at card creation. Losing focus clears pointer state; leaving the workspace resets temporary group expansion. Only interactive views write per-monitor search, app selection and Overview tab, scope and window selection to `noctalia.state` under `search:<connector>`. Restoring this session is independent of keep-alive. Never write it to the profile.
+4. On supported hosts the same layer can change from focused to passive without being recreated. Keep input and capture checks live, not captured at card creation. Losing focus clears pointer state; leaving the workspace resets temporary group expansion. Only interactive views write per-monitor search, app selection and Overview tab, scope, Desktop URI and window selection to `noctalia.state` under `search:<connector>`. Restoring this session is independent of keep-alive. Never write it to the profile.
 
 ## Window swap semantics
 

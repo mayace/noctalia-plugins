@@ -20,6 +20,7 @@ local adapter = { subscribe = function(callback) send = callback end,
     canKeepAlive = function(layers) return layers[1] and layers[1].focus_on_enable end }
 local env = setmetatable({ noctalia = api, require = function(name)
     if name == "./compositor.luau" then return adapter end
+    if name == "./desktop.luau" then return assert(loadfile(root .. name, "t", { noctalia = api }))() end
     return dofile(root .. name)
 end }, { __index = _G })
 assert(loadfile(root .. "service.luau", "t", env))()
@@ -53,11 +54,11 @@ onlyInput("B")
 assert(state["search:A"].query == "abc" and state.persistentViews.workspaces.A == 1)
 step("layers")
 assert(#commands == 0)
-state["search:B"] = { query = "editor", overviewApps = true }
+state["search:B"] = { query = "editor", overviewTab = "apps" }
 b.occupied = true
 step()
 onlyInput("")
-assert(not state.persistentViews.workspaces.B and state["search:B"].overviewApps)
+assert(not state.persistentViews.workspaces.B and state["search:B"].overviewTab == "apps")
 b.occupied = false
 step()
 onlyInput("B")

@@ -32,6 +32,7 @@ local function controller(output, visibility, passive)
         ui = { input = function(props) return props end, column = noop, spacer = noop },
         noctalia = {
             layer = { supportsInteractiveOutput = true },
+            nowMs = function() return 1 end, tr = function(key) return key end,
             getConfig = function(key) return settings[key] end,
             fuzzyScore = function(q, text) return text:find(q, 1, true) end,
             state = {
@@ -41,6 +42,7 @@ local function controller(output, visibility, passive)
             },
         },
     }, { __index = _G })
+    modules["./desktop.luau"] = assert(loadfile(root .. "desktop.luau", "t", env))()
     local dashboard = assert(loadfile(root .. "dashboard.luau", "t", env))()
     dashboard.start(passive)
     return function() return view end, watches, dashboard
@@ -58,13 +60,13 @@ assert(current().controls.windowId == "first")
 dashboard.onKey("Escape", true)
 assert(not current().controls.dockClose and not current().controls.dockGroup and current().query == "App")
 dashboard.onKey("Down", true)
-current().controls.overviewApps = true
+current().controls.overviewTab = "apps"
 current().render()
 dashboard.onKey("Down", true)
 watches.persistentViews({ active = "", workspaces = {} })
 watches.persistentViews({ active = "A", workspaces = { A = 2 } })
 local function checkSession(v)
-    assert(v.query == "App" and v.controls.overviewApps and not v.windowMatches)
+    assert(v.query == "App" and v.controls.overviewTab == "apps" and not v.windowMatches)
     assert(v.controls.overviewScope == "workspace:7" and v.controls.windowId == "second")
     assert(v.matches[v.selected].app.id == "two")
 end
@@ -83,11 +85,32 @@ state.catalog = { apps = { apps[2], apps[1] } }
 local restored, events = controller("A", "focused", false)
 assert(not events.persistentViews)
 checkSession(restored())
-restored().controls.overviewApps = false
+restored().controls.overviewTab = "windows"
 restored().render()
 assert(restored().windowMatches[restored().windowIndex].id == "second")
 events.openWindows({ { cards = { group.cards[1] }, spaces = {} } })
 assert(restored().controls.overviewScope == "all" and restored().controls.windowId == "first")
 restored().clearSearch()
 assert(state["search:A"].query == "" and not state.profile.query and not state.profile.windowId)
+-- Desktop survives the last window closing and never pins a hidden app.
+restored().controls.overviewTab = "desktop"
+restored().render()
+assert(state.desktopRequest and restored().desktop.status == "loading")
+local files = { items = { { uri = "1", name = "One" }, { uri = "2", name = "Two" } } }
+events.desktopListing(files)
+events.openWindows({})
+assert(restored().desktop and not restored().windowMatches)
+local view, updates, keys = controller("A", "focused", false)
+updates.desktopListing(files)
+keys.onKey("Down", true)
+keys.onKey("ctrl+shift+p", true)
+assert(view().desktop.uri == "2" and not state.togglePin and not state.profile.desktopUri)
+local again, refresh = controller("A", "focused", false)
+refresh.desktopListing(files)
+assert(again().desktop.uri == "2")
+refresh.desktopListing({ items = { files.items[1] } })
+assert(again().desktop.uri == "1")
+again().controls.overviewTab = "windows"
+refresh.openWindows({})
+assert(not again().desktop and not again().windowMatches)
 print("Session tests passed")
