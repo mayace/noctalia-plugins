@@ -53,13 +53,12 @@ end
 
 -- Options describe tile geometry, label mode and an optional budgeted icon lookup.
 function grid.render(model, options)
+    local rows, cells = {}, {}
+    -- Keep the same scroll viewport mounted while the asynchronous listing loads.
     if #model.matches == 0 then
         local status = model.status or (model.query == "" and "empty" or "noMatches")
-        return ui.row({ flexGrow = 1, align = "center", justify = "center" }, {
-            ui.label({ text = noctalia.tr("desktop." .. status), color = "on_surface_variant" }),
-        })
+        table.insert(rows, ui.label({ text = noctalia.tr("desktop." .. status), color = "on_surface_variant" }))
     end
-    local rows, cells = {}, {}
     local limit = math.min(#model.matches, model.limit)
     for index = 1, limit do
         local item = model.matches[index]
@@ -84,7 +83,7 @@ function grid.render(model, options)
         end
     end
     return ui.scroll({ key = "desktop-grid", flexGrow = 1, gap = 4, onScroll = model.scrolled,
-        revealKey = "desktop-item:" .. model.index }, rows)
+        revealKey = model.matches[model.index] and ("desktop-item:" .. model.index) }, rows)
 end
 
 return grid
